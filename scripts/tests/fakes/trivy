@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A mock of trivy in the script tests. It records the call and ends with FAKE_SCAN_RESULT: 0 when the image has no findings left, 1 when it has one.
+echo "trivy $*" >> "$FAKE_LOG"
+exit "${FAKE_SCAN_RESULT:-0}"

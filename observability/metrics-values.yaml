@@ -1,0 +1,70 @@
+# The Prometheus chart's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# Only the Prometheus server and kube-state-metrics run. Alerts come in a later phase.
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+# kube-state-metrics turns each pod's state into numbers, such as its restart count and why it last stopped. It reports on all namespaces, and on the sync agent's items, and the server reads it with the chart's default scrape jobs. Memory use needs no helper, because the default scrape jobs already read it from the cluster.
+kube-state-metrics:
+  enabled: true
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+  # Read access to the sync agent's items, so kube-state-metrics can report on them.
+  rbac:
+    extraRules:
+      - apiGroups:
+          - kustomize.toolkit.fluxcd.io
+        resources:
+          - kustomizations
+        verbs:
+          - list
+          - watch
+  # Each sync agent item becomes one gotk_resource_info number, labelled with its name, its ready state (True, False or Unknown) and the revision it last applied. This follows the sync agent's own monitoring guide, for the one item type the sync agent applies the web app with, the Kustomization.
+  customResourceState:
+    enabled: true
+    config:
+      spec:
+        resources:
+          - groupVersionKind:
+              group: kustomize.toolkit.fluxcd.io
+              version: v1
+              kind: Kustomization
+            metricNamePrefix: gotk
+            metrics:
+              - name: resource_info
+                help: The current state of a Kustomization.
+                each:
+                  type: Info
+                  info:
+                    labelsFromPath:
+                      name: [metadata, name]
+                labelsFromPath:
+                  exported_namespace: [metadata, namespace]
+                  ready: [status, conditions, "[type=Ready]", status]
+                  suspended: [spec, suspend]
+                  revision: [status, lastAppliedRevision]
+                  source_name: [spec, sourceRef, name]
+server:
+  # Numbers are kept for 3 days, and never past 1.5 GB, on a small disk that survives a restart but not a cluster rebuild.
+  retention: 3d
+  retentionSize: 1500MB
+  persistentVolume:
+    size: 2Gi
+  # A memory cap keeps the local machine responsive.
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+configmapReload:
+  prometheus:
+    resources:
+      requests:
+        memory: 16Mi
+      limits:
+        memory: 32Mi

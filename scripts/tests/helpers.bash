@@ -1,0 +1,66 @@
+# Shared setup for the script tests: the bats helpers, the mock tools, and a throwaway repo.
+
+# "run --separate-stderr" needs bats 1.5.0 or newer.
+bats_require_minimum_version 1.5.0
+
+load 'test_helper/bats-support/load'
+load 'test_helper/bats-assert/load'
+
+# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the pipeline calls them instead of the real kubectl, helmfile and trivy. Each call is written to a log file. The change ends with the test.
+use_fakes() {
+  export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
+  export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
+  : > "$FAKE_LOG"
+}
+
+# isolate_git: git ignores this machine's own git settings, such as hooks, and commits under a test name.
+isolate_git() {
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid
+  export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
+}
+
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline and a small helmfile.yaml, on main with one commit. The mock tools never read the helmfile, so it only has to exist.
+# Use it as: make_platform_repo "<folder>"
+make_platform_repo() {
+  local dir=$1 source="$BATS_TEST_DIRNAME/../.."
+  git init --quiet --initial-branch=main "$dir"
+  mkdir "$dir/scripts" "$dir/observability"
+  cp "$source/scripts/pipeline.sh" "$dir/scripts/"
+  printf 'releases: []\n' > "$dir/helmfile.yaml"
+  git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
+}
+
+# set_up_repo: makes the throwaway platform repo, gives the pipeline its admin login setting, and keeps its temporary files, such as the run lock, inside this test.
+set_up_repo() {
+  isolate_git
+  export PLATFORM="$BATS_TEST_TMPDIR/platform"
+  export PIPELINE_KUBECONFIG="$BATS_TEST_TMPDIR/admin-login" TMPDIR="$BATS_TEST_TMPDIR/tmp"
+  touch "$PIPELINE_KUBECONFIG" && mkdir "$TMPDIR"
+  make_platform_repo "$PLATFORM"
+}
+
+## Values a test depends on, set in its Arrange section
+
+# set_test_branch: makes a test branch from main in the throwaway platform repo, and commits a change to a chart's version on it.
+# Use it as: set_test_branch "<name>"
+set_test_branch() {
+  local name=$1
+  git -C "$PLATFORM" switch --quiet -c "test/$name" main
+  echo "# $name" >> "$PLATFORM/helmfile.yaml"
+  git -C "$PLATFORM" commit --quiet --all --message "Change $name"
+}
+
+# stub_scan_result: sets the exit code of the mock image scan: 0 when no finding is left, 1 when one is.
+# Use it as: stub_scan_result <code>
+stub_scan_result() {
+  local code=$1
+  export FAKE_SCAN_RESULT="$code"
+}
+
+# stub_install_result: sets the exit code of the mock chart install: 0 when every chart installs, 1 when one fails and is rolled back.
+# Use it as: stub_install_result <code>
+stub_install_result() {
+  local code=$1
+  export FAKE_INSTALL_RESULT="$code"
+}

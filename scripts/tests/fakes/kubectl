@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A mock of kubectl in the script tests. It records the call and passes.
+echo "kubectl $*" >> "$FAKE_LOG"
+exit 0
