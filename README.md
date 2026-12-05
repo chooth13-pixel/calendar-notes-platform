@@ -52,7 +52,13 @@ Run these from the root of this repo.
 > kubectl -n calendar-notes delete ocirepository prometheus
 > kubectl -n calendar-notes delete helmrepository aquasecurity grafana-community grafana-community-logs fluent
 > ```
-> Then apply `calendar-notes-infra`, which removes the `calendar-notes-observability` item, and promote a `calendar-notes-gitops` release set without `observability/`. `helm list -n calendar-notes` should still show the five releases as `deployed`. The first run here then upgrades them in place, under the same release names. The old settings ConfigMaps (`prometheus-values-<hash>` and the like) are no longer read; delete them with `kubectl -n calendar-notes delete configmap <name>`.
+> Then apply `calendar-notes-infra`, which removes the `calendar-notes-observability` item, and drop `observability/` from `calendar-notes-gitops`. `helm list -n calendar-notes` should still show the five releases as `deployed`.
+>
+> The sync agent's Helm controller still owns the releases' fields in the cluster, so Helm 4 refuses to change them until it takes them over. Do that once, by hand, for each release in `helmfile.yaml`, with the same chart, version and settings file, and `--force-conflicts`. For example:
+> ```sh
+> helm upgrade grafana grafana-community/grafana --version <version> -n calendar-notes --kube-context kind-calendar-notes -f observability/dashboards-values.yaml --force-conflicts --wait
+> ```
+> The first run here then upgrades them in place, under the same release names, with no conflicts left. The old settings ConfigMaps (`prometheus-values-<hash>` and the like) are no longer read; delete them with `kubectl -n calendar-notes delete configmap <name>`.
 
 ## Pipeline
 `pipeline.sh` is this repo's pipeline. It starts on its own on a test branch (see Starting on a test branch below), and can also be run by hand, from any folder, with a test branch checked out. The install needs the real cluster's admin login in `PIPELINE_KUBECONFIG`:
