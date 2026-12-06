@@ -1,3 +1,9 @@
 # Changelog
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
+
+## 2026-12-06 (e53f8d1)
+
+### Added
+
+- Check commit messages and keep a changelog
