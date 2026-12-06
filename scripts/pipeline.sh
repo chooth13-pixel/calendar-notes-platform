@@ -2,11 +2,11 @@
 #
 # The calendar-notes-platform pipeline. Stages run fastest first, and a failing stage stops the run.
 #
-#   Branch check:           one run at a time: a run that finds another going fails. The run is on a test branch (test/<name>), everything is committed, and main has not moved past it.
+#   Branch check:           one run at a time: a run that finds another going fails. The run is on a test branch (test/<name>), everything is committed, main has not moved past it, and every commit on the branch has a typed message (scripts/commit-message.sh).
 #   Desired-state check:    the script tests pass, which fail when bats is missing. The dashboard views (observability/) build, and every chart in helmfile.yaml fills in with its settings file. It needs Helm, Helmfile and the internet, but no cluster.
 #   Third-party image scan: every image the charts run is scanned for known security problems. High and critical findings stop the run, unless listed in .trivyignore.yaml with a reason and an end date, or stated not affected in vex.openvex.json. Lower findings are not shown; the image scanner in the cluster records them. It needs Trivy and the internet.
 #   Install:                the dashboard views, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
-#   Main:                   main moves forward to the commit. The folder then switches to main, and the test branch is deleted.
+#   Main:                   a CHANGELOG.md section for this run, named by its date and commit, is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit. The folder then switches to main, and the test branch is deleted.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -15,6 +15,9 @@
 ########################
 
 set -uo pipefail
+
+# The git-cliff to use, which writes the changelog. CLIFF can name another one, such as a copy that is not on the PATH.
+readonly cliff="${CLIFF:-git-cliff}"
 
 # Move to the repo folder, one up from the folder this script lives in, so it works from any folder.
 cd "$(dirname "$0")/.."
@@ -189,6 +192,37 @@ install_charts() {
 
 ## Main
 
+## Changelog
+
+# changelog_start: prints where the new section's commits start: the last changelog commit, or main when there is none yet.
+changelog_start() {
+  local last
+  last=$(git log -1 --format=%H --grep='^docs: changelog for ' HEAD)
+  echo "${last:-main}"
+}
+
+# write_changelog: puts a section, built by git-cliff from the commit messages since the last changelog commit, above the newest section in CHANGELOG.md. A range with no typed commit gets its heading only.
+# Use it as: write_changelog "<heading>"
+write_changelog() {
+  local heading=$1 section
+  section=$("$cliff" --config cliff.toml --unreleased --tag "$heading" "$(changelog_start)..HEAD") || return 1
+  section="${section:-## $heading}" awk '!done && /^## /{print ENVIRON["section"]; print ""; done=1} {print} END{if(!done){print ""; print ENVIRON["section"]}}' CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
+}
+
+# run_name: prints this run's name for the changelog, as this repo has no versions: today's date and the tested commit, such as "2026-12-06 (abc1234)".
+run_name() {
+  echo "$(date +%F) ($(git rev-parse --short HEAD))"
+}
+
+# add_changelog: writes the section and commits it on the test branch as "docs: changelog for <version>", so main moves to that commit. Git hooks are off for the commit, so it starts no run.
+# Use it as: add_changelog "<heading>" "<version>"
+add_changelog() {
+  local heading=$1 version=$2
+  write_changelog "$heading" || return 1
+  git add CHANGELOG.md && git -c core.hooksPath=/dev/null commit --quiet --message "docs: changelog for $version" || return 1
+  echo "CHANGELOG.md has a new section: $heading."
+}
+
 # move_main: moves main forward to the current commit.
 # "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
 move_main() {
@@ -236,6 +270,7 @@ branch_check() {
   step "$stage_name" "Check it is a test branch" check_test_branch "$branch"
   step "$stage_name" "Check everything is committed" check_committed
   step "$stage_name" "Check main has not moved past it" check_up_to_date
+  step "$stage_name" "Check the commit messages" ./scripts/commit-message.sh --range main..HEAD
 }
 
 # Use it as: run_stage "<name>" desired_state_check
@@ -265,6 +300,7 @@ install() {
 # Use it as: run_stage "<name>" main_forward
 main_forward() {
   local stage_name=$1
+  step "$stage_name" "Add the changelog section" add_changelog "$(run_name)" "$(run_name)"
   step "$stage_name" "Move main forward" move_main
   step "$stage_name" "Delete the test branch" drop_test_branch "$branch"
 }

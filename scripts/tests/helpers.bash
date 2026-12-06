@@ -9,7 +9,7 @@ load 'test_helper/bats-assert/load'
 # use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the pipeline calls them instead of the real kubectl, helmfile and trivy. Each call is written to a log file. The change ends with the test.
 use_fakes() {
   # A pipeline that runs these tests passes on its own settings, which name the real tools, so they are cleared here.
-  unset HELM HELMFILE KUBECTL TRIVY
+  unset CLIFF HELM HELMFILE KUBECTL TRIVY
   export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
   export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
   : > "$FAKE_LOG"
@@ -22,7 +22,7 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, a mock scripts/script-tests.sh and a small helmfile.yaml, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself.
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, a mock scripts/script-tests.sh and a small helmfile.yaml, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to.
 # Use it as: make_platform_repo "<folder>"
 make_platform_repo() {
   local dir=$1 source="$BATS_TEST_DIRNAME/../.."
@@ -31,6 +31,9 @@ make_platform_repo() {
   cp "$source/scripts/pipeline.sh" "$dir/scripts/"
   printf '#!/usr/bin/env bash\necho "script-tests.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/script-tests.sh"
   chmod +x "$dir/scripts/script-tests.sh"
+  printf '#!/usr/bin/env bash\necho "commit-message.sh $*" >> "$FAKE_LOG"\n' > "$dir/scripts/commit-message.sh"
+  chmod +x "$dir/scripts/commit-message.sh"
+  printf '# Changelog\n' > "$dir/CHANGELOG.md"
   printf 'releases: []\n' > "$dir/helmfile.yaml"
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }

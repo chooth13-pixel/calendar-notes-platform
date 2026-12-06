@@ -113,10 +113,10 @@ setup() {
 
 # GIVEN a test branch with a chart change
 # WHEN the pipeline runs
-# THEN main moves forward to the tested commit
+# THEN main moves forward to the changelog commit after the tested commit
 # AND the test branch is deleted
 # AND the folder is on main
-@test "given a test branch with a chart change, when the pipeline runs, then main moves forward to the tested commit and the test branch is deleted and the folder is on main" {
+@test "given a test branch with a chart change, when the pipeline runs, then main moves forward to the changelog commit after the tested commit and the test branch is deleted and the folder is on main" {
   # Arrange
   set_test_branch grafana-14.7.0
   stub_scan_result 0
@@ -127,7 +127,7 @@ setup() {
   run "$PLATFORM/scripts/pipeline.sh"
 
   # Assert
-  run git -C "$PLATFORM" rev-parse main
+  run git -C "$PLATFORM" rev-parse main^
   assert_output "$tested"
   run git -C "$PLATFORM" branch --list test/grafana-14.7.0
   assert_output ""

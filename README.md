@@ -11,6 +11,8 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Starting on a test branch](#starting-on-a-test-branch)
   - [Script tests](#script-tests)
   - [Third-party image scan](#third-party-image-scan)
+- [Commit messages](#commit-messages)
+  - [Changelog](#changelog)
 - [Observability](#observability)
   - [Metrics](#metrics)
   - [Logs](#logs)
@@ -89,11 +91,11 @@ flowchart TD
 
 Stages run fastest first, and a failing step stops the run with a `FAILED` line naming the stage and step. It has five stages:
 
-- **Branch check:** the run claims the lock (see below), and is on a test branch, everything is committed, and `main` has not moved past it. Any other branch is refused. Uncommitted or untracked files are refused too, because the stages install the files on disk but `main` moves to the commit. If `main` has moved since the branch began, bring the branch up to date with `main` and run again.
+- **Branch check:** the run claims the lock (see below), and is on a test branch, everything is committed, `main` has not moved past it, and every commit on the branch has a typed message (see Commit messages). Any other branch is refused. Uncommitted or untracked files are refused too, because the stages install the files on disk but `main` moves to the commit. If `main` has moved since the branch began, bring the branch up to date with `main` and run again.
 - **Desired-state check:** the script tests pass (see Script tests below); then the dashboard views in `observability/` build with Kustomize, and every chart in `helmfile.yaml` fills in with its settings file. It needs the internet to fetch the charts, but no cluster.
 - **Third-party image scan:** every image the charts run is scanned with Trivy for known security problems. See Third-party image scan below.
 - **Install:** with the admin login, the dashboard views are applied first, because Grafana reads them at start-up, then `helmfile sync` installs or upgrades each chart in turn. A chart counts as installed once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, and the run fails, so the stack stays as it was before the change. Charts installed before it in the same run keep their new version.
-- **Main:** `main` moves forward to the commit. The folder then switches to `main`, which holds the same commit, so no file changes, and the test branch is deleted. A failed run never gets here, so it leaves `main` alone and keeps its test branch.
+- **Main:** the run's changelog section is committed (see Changelog), and `main` moves forward to that commit. The folder then switches to `main`, which holds the same commit, so no file changes, and the test branch is deleted. A failed run never gets here, so it leaves `main` alone and keeps its test branch.
 
 Runs go one at a time. A run takes a lock folder in the system's temp folder as its first step, and a run that finds another one going fails at once and changes nothing. A lock left by a run that is no longer running, such as after a crash, is cleared by the next run. The lock is removed when the run ends: pass, fail or Ctrl-C. It is not the `calendar-notes-gitops` pipeline's lock, so the two pipelines can run at the same time.
 
@@ -174,6 +176,30 @@ vulnerabilities:
 Before an allow list entry ends, check whether a newer image or chart version has the fix. If one does, update to it and remove the entry. If not, review the finding again and move its date.
 
 References: https://trivy.dev/latest/docs/supply-chain/vex/file/ and https://trivy.dev/latest/docs/configuration/filtering/
+
+## Commit messages
+
+Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/): a type, then `: ` and a short summary, such as `feat: add the week view`. A scope in brackets and a `!` for a breaking change are optional, such as `fix(form): keep the date on edit` or `feat!: drop the old storage`. Only the first line is checked; the body below it is free.
+
+| Type | Use it for | Changelog heading |
+|---|---|---|
+| `fix(security)` | A security fix | Security |
+| `feat` | A new feature | Added |
+| `fix` | A bug fix | Fixed |
+| `refactor`, `perf` | A code change that adds no feature and fixes no bug, or one that makes it faster | Changed |
+| `docs`, `test`, `ci`, `chore`, `build`, `style`, `revert` | Docs, tests, the pipeline and other upkeep | Other |
+
+`scripts/commit-message.sh` holds the rule. The `commit-msg` hook refuses a message without a type as you commit, and the pipeline's branch check refuses a test branch holding one, which also catches commits made with the hooks off. Git's own merge messages, which start with `Merge `, are let through. To check a branch before its run: `./scripts/commit-message.sh --range main..HEAD`.
+
+### Changelog
+
+`CHANGELOG.md` gets a section for each passed run, named by its date and the tested commit, such as `2026-12-06 (abc1234)`, newest first. The pipeline writes it as its last step before `main` moves: [git-cliff](https://git-cliff.org/) builds it from the commit messages since the last changelog commit, grouped under the headings above, as `cliff.toml` sets out. The pipeline commits it as `docs: changelog for <name>` with the hooks off, so it starts no run, and `main` then moves forward to that commit, right after the tested one. A failed run adds no section.
+
+The pipeline needs git-cliff 2.14 or later. Download it from its [releases page](https://github.com/orhun/git-cliff/releases) and point this copy at it once; the setting stays in `.git/config`, which is never committed:
+```sh
+git config pipeline.gitCliff <tools-dir>/git-cliff
+```
+A run started by a hook takes `CLIFF` from that setting when it is not already set. Without either, the pipeline uses the git-cliff on the PATH.
 
 ## Observability
 What runs beside the web app to watch it, in the real stack only: the metrics collector, the log store with its collector, the image scanner and the dashboards. They are five Helm charts, listed in `helmfile.yaml`, with their settings and the dashboard views in `observability/`. The pipeline installs them (see Pipeline), and the sync agent never touches them. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
