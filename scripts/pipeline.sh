@@ -3,7 +3,7 @@
 # The calendar-notes-platform pipeline. Stages run fastest first, and a failing stage stops the run.
 #
 #   Branch check:           one run at a time: a run that finds another going fails. The run is on a test branch (test/<name>), everything is committed, and main has not moved past it.
-#   Desired-state check:    the dashboard views (observability/) build, and every chart in helmfile.yaml fills in with its settings file. It needs Helm, Helmfile and the internet, but no cluster.
+#   Desired-state check:    the script tests pass, which fail when bats is missing. The dashboard views (observability/) build, and every chart in helmfile.yaml fills in with its settings file. It needs Helm, Helmfile and the internet, but no cluster.
 #   Third-party image scan: every image the charts run is scanned for known security problems. High and critical findings stop the run, unless listed in .trivyignore.yaml with a reason and an end date, or stated not affected in vex.openvex.json. Lower findings are not shown; the image scanner in the cluster records them. It needs Trivy and the internet.
 #   Install:                the dashboard views, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
 #   Main:                   main moves forward to the commit. The folder then switches to main, and the test branch is deleted.
@@ -241,6 +241,7 @@ branch_check() {
 # Use it as: run_stage "<name>" desired_state_check
 desired_state_check() {
   local stage_name=$1
+  step "$stage_name" "Script tests" env REQUIRE_BATS=1 ./scripts/script-tests.sh
   step "$stage_name" "Build the dashboard views" build_views
   step "$stage_name" "Fill in every chart" check_charts
 }
