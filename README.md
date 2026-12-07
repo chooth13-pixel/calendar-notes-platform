@@ -11,6 +11,7 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Starting on a test branch](#starting-on-a-test-branch)
   - [Script tests](#script-tests)
   - [Third-party image scan](#third-party-image-scan)
+  - [Troubleshooting: Pipeline failure due to config drift](#troubleshooting-pipeline-failure-due-to-config-drift)
 - [Commit messages](#commit-messages)
   - [Changelog](#changelog)
 - [Observability](#observability)
@@ -180,6 +181,15 @@ Before an allow list entry ends, check whether a newer image or chart version ha
 
 References: https://trivy.dev/latest/docs/supply-chain/vex/file/ and https://trivy.dev/latest/docs/configuration/filtering/
 
+### Troubleshooting: Pipeline failure due to config drift
+Config drift is a chart setting changed in the cluster by hand, such as a memory cap set with `kubectl set resources`. Helm applies its settings server-side, so it stops on any setting another tool owns with a different value: the run fails at "Install the charts" with a conflict naming the field and its owner, such as `kubectl-set`, and Helm's rollback stops on the same conflict. Running the pipeline again doesn't help, and neither does clearing the object's managed fields, because the cluster hands them to `before-first-apply`, which still conflicts.
+
+To put the chart's settings back, take the fields over for the release that holds the changed object, from a folder on `main`:
+```sh
+helmfile --kube-context kind-calendar-notes --selector name=<release> sync --args=--force-conflicts
+```
+`<release>` is a release name in `helmfile.yaml`, such as `prometheus`, which includes kube-state-metrics. This installs straight into the real stack and goes around the pipeline's checks, so use it only to clear the conflict; the next pipeline run then passes as usual. Setting the field back by hand to the value the chart applies also clears the conflict. To avoid drift, change chart settings only in the settings files, through a pipeline run.
+
 ## Commit messages
 
 Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/): a type, then `: ` and a short summary, such as `feat: add the week view`. A scope in brackets and a `!` for a breaking change are optional, such as `fix(form): keep the date on edit` or `feat!: drop the old storage`. Only the first line is checked; the body below it is free.
@@ -211,7 +221,7 @@ What runs beside the web app to watch it, in the real stack only: the metrics co
 The metrics collector is Prometheus. It gathers numbers over time from the cluster, the sync agent and the web server. It runs in the real stack only, so the test stack stays small and fast.
 
 - `helmfile.yaml` installs the official Prometheus chart (`prometheus`), pinned to one exact chart version, which also pins the images it runs, with the settings in `observability/metrics-values.yaml`. The pipeline gives the same file to Helm for the third-party image scan. Only the Prometheus server and kube-state-metrics run: the chart's alert, push gateway and node collectors are switched off. The server's memory is capped at 512 MiB, and it keeps 3 days of numbers, at most 1.5 GB, on a 2 GiB disk in the cluster. Rebuilding the cluster loses them.
-- The cluster's basic health is memory use and restarts. Memory use comes from the chart's default scrape jobs, which read it from the cluster. Restart counts come from kube-state-metrics, which turns each pod's state in all namespaces into numbers. Its memory is capped at 64 MiB.
+- The cluster's basic health is memory use and restarts. Memory use comes from the chart's default scrape jobs, which read it from the cluster. Restart counts come from kube-state-metrics, which turns each pod's state in all namespaces into numbers. Its memory is capped at 128 MiB.
 - The sync agent's numbers are sync results and how long syncs take. Flux's own pods report how long each sync takes, and the chart's default scrape jobs read them. kube-state-metrics turns each Flux item into one `gotk_resource_info` number, with its ready state and revision, following Flux's monitoring guide. It covers the Kustomization, the item type the sync agent applies the web app with (`calendar-notes-prod`, in `calendar-notes-gitops`).
 - The web server's numbers are requests, errors and response times. nginx sends one structured event per request, a JSON object, over syslog to a log reader, [Fluent Bit](https://fluentbit.io), which runs as a second container in the web pod, in the real stack only. It is part of the web app, in `calendar-notes-gitops`: `prod/log-reader.yaml` holds its settings, and `prod/log-reader-patch.yaml` adds it to the pod, pinned to one exact version, with its memory capped at 64 MiB. It removes the syslog header, reads the event's fields with a JSON parser, and turns them into numbers with its `log_to_metrics` filter. It serves the numbers on port 4040, which the web service does not open. Its field names must match the `event` format in the web repo's `nginx.conf`. The log store gets the same events from the web server's console output, through the log collector (see Logs). The patch also gives the web pod the `prometheus.io/scrape` and `prometheus.io/port` annotations, so the chart's default `kubernetes-pods` scrape job collects these numbers.
 - It has no address outside the cluster.
@@ -495,7 +505,7 @@ With a kubectl that is not on the PATH, add `KUBECTL=<tools-dir>/kubectl` in fro
 - On scales each part back to its saved pod count, removes the note, and removes the log collector's node rule. Turning on a stack that is already on changes nothing.
 - Nothing is uninstalled, so the stored numbers and logs stay on their disks and show again once the stack is back. The web app and its own log reader, in `calendar-notes-gitops`, keep running.
 - While the stack is off, there are no dashboards at `localhost:8082`, no new numbers or logs are collected, and no new images are scanned. What happened while it was off is not recorded.
-- Turn the stack on before a pipeline run, so the run installs and checks the whole stack. A chart install only partly undoes the switch: it may bring back a part's pods, but it leaves the log collector's node rule in place.
+- Turn the stack on before a pipeline run. While the stack is off, kubectl owns each part's pod count and the log collector's node rule, with values that differ from the charts', so the run stops on a conflict when it installs the charts (see Troubleshooting: Pipeline failure due to config drift).
 
 To check, list the stack's pods. Off leaves none, apart from the web app's own:
 ```sh
