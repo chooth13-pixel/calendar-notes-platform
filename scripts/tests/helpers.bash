@@ -71,3 +71,10 @@ stub_install_result() {
   local code=$1
   export FAKE_INSTALL_RESULT="$code"
 }
+
+# stub_stack_parts: sets the stack's parts that the mock kubectl lists, each as "<kind>/<name> <field>", where the field is what the script asks for: the pod count when turning off, or the saved count when turning on. A part with no saved count is given with no field.
+# Use it as: stub_stack_parts "<kind>/<name> <field>" ...
+stub_stack_parts() {
+  local parts=("$@")
+  export FAKE_STACK_PARTS="$(printf '%s\n' "${parts[@]}")"
+}

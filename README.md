@@ -18,6 +18,7 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Logs](#logs)
   - [Image scanner](#image-scanner)
   - [Dashboards](#dashboards)
+  - [Turning the stack off and on](#turning-the-stack-off-and-on)
 
 ## Build-time choices
 - Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in one file, `helmfile.yaml`. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
@@ -123,9 +124,11 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > ```
 
 ### Script tests
-`./scripts/script-tests.sh` tests `pipeline.sh` itself, with no cluster, Helm or Trivy. It shows the test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `./scripts/script-tests.sh --formatter tap` lists every test. The pipeline runs them first in its Desired-state check, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+`./scripts/script-tests.sh` tests `pipeline.sh` and `stack.sh` themselves, with no cluster, Helm or Trivy. It shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `./scripts/script-tests.sh --formatter tap` lists every test. The pipeline runs them first in its Desired-state check, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
 
 The behavioral tests (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway platform repo. Mock tools in `scripts/tests/fakes/` take the place of `kubectl`, `helmfile` and `trivy`: they record each call and pass. The mock `helmfile` fills in the charts as one third-party image, and its install passes or fails as each test sets; the mock `trivy` finds a finding or not, as each test sets. They check that a run on a test branch applies the dashboard views and then installs the charts with the admin login, scans each image with the allow list and the VEX file, moves `main` forward and deletes the test branch; that a chart that fails to install fails the run, with `main` and the test branch kept; that a finding stops the run before anything is installed; and that a run on another branch is refused. The throwaway repo's `scripts/script-tests.sh` is a mock, so a test run never starts the script tests inside itself.
+
+The stack switch tests (`scripts/tests/stack-switch.bats`) run `stack.sh` with the mock `kubectl`, which lists the stack's parts as each test sets them. They check that turning off saves each running part's pod count and scales it to zero, and parks the log collector; that turning on scales each part back to its saved count, removes the saved count and unparks the log collector; that turning on a stack that is already on changes nothing; and that a run with no admin login fails before calling the cluster.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -479,3 +482,22 @@ kubectl -n calendar-notes rollout status deployment grafana
 ```
 
 Reference: https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/grafana/#anonymous-authentication
+
+### Turning the stack off and on
+The observability stack takes about half the cluster's memory. When it isn't needed, `stack.sh` turns it off, and later back on, with the same admin login as the pipeline:
+```sh
+PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/stack.sh off
+PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/stack.sh on
+```
+With a kubectl that is not on the PATH, add `KUBECTL=<tools-dir>/kubectl` in front.
+
+- Off scales the metrics collector (with kube-state-metrics), the image scanner (with its scan server), the dashboards and the log store to zero pods. Each part's pod count is saved on it first, in the `calendar-notes/replicas` note. The log collector runs one pod per node, so it gets a node rule that no node matches (`calendar-notes/stack: off`), and its pod goes away.
+- On scales each part back to its saved pod count, removes the note, and removes the log collector's node rule. Turning on a stack that is already on changes nothing.
+- Nothing is uninstalled, so the stored numbers and logs stay on their disks and show again once the stack is back. The web app and its own log reader, in `calendar-notes-gitops`, keep running.
+- While the stack is off, there are no dashboards at `localhost:8082`, no new numbers or logs are collected, and no new images are scanned. What happened while it was off is not recorded.
+- Turn the stack on before a pipeline run, so the run installs and checks the whole stack. A chart install only partly undoes the switch: it may bring back a part's pods, but it leaves the log collector's node rule in place.
+
+To check, list the stack's pods. Off leaves none, apart from the web app's own:
+```sh
+kubectl -n calendar-notes get pods
+```
