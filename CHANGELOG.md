@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-07 (e28dc04)
+
+### Added
+
+- Add a script to turn the observability stack off and on
+
 ## 2026-12-06 (e53f8d1)
 
 ### Added
