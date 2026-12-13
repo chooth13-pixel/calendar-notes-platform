@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: what it installs and how main moves, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: what it installs and how main moves, the Gateway API definitions applied before the charts, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
 
 load helpers
 
@@ -68,6 +68,25 @@ setup() {
   assert_output "$before"
   run git -C "$PLATFORM" branch --show-current
   assert_output "test/grafana-14.7.0"
+}
+
+# GIVEN a test branch with a chart change
+# WHEN the pipeline runs
+# THEN the Gateway API definitions are applied with the admin login after the dashboard views and before the charts are installed
+@test "given a test branch with a chart change, when the pipeline runs, then the Gateway API definitions are applied with the admin login after the dashboard views and before the charts are installed" {
+  # Arrange
+  set_test_branch traefik-43.2.0
+  stub_scan_result 0
+  stub_install_result 0
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  run grep --extended-regexp --only-matching "^(kubectl .* apply .*|helmfile .* sync)" "$FAKE_LOG"
+  assert_line --index 0 --partial "-k observability"
+  assert_line --index 1 "kubectl --kubeconfig $PIPELINE_KUBECONFIG --context kind-calendar-notes apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
+  assert_line --index 2 --partial "helmfile"
 }
 
 # Feature: Off settings

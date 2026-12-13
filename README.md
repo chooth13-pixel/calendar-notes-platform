@@ -1,6 +1,6 @@
 # calendar-notes-platform
 
-The shared services that run in the cluster for everything, not for one app: today the observability stack. It holds the stack's Helm charts, their settings and the dashboard views, and its own pipeline, which checks a change and installs it in the real stack.
+The shared services that run in the cluster for everything, not for one app: the observability stack, and the proxy, which handles https for every stack. It holds their Helm charts, their settings and the dashboard views, and its own pipeline, which checks a change and installs it in the real stack.
 
 What the web app runs is in `calendar-notes-gitops`, and how the cluster is built is in `calendar-notes-infra`.
 
@@ -14,6 +14,11 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Troubleshooting: Pipeline failure due to config drift](#troubleshooting-pipeline-failure-due-to-config-drift)
 - [Commit messages](#commit-messages)
   - [Changelog](#changelog)
+- [Proxy](#proxy)
+  - [Making the certificate](#making-the-certificate)
+  - [Trusting the certificate](#trusting-the-certificate)
+  - [Storing the certificate](#storing-the-certificate)
+  - [Renewing the certificate](#renewing-the-certificate)
 - [Observability](#observability)
   - [Metrics](#metrics)
   - [Logs](#logs)
@@ -22,15 +27,17 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Turning the stack off and on](#turning-the-stack-off-and-on)
 
 ## Build-time choices
-- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services; today that is `20-observability.yaml.gotmpl`, the observability stack. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
+- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services: `10-proxy.yaml`, the proxy, and `20-observability.yaml.gotmpl`, the observability stack. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
 - Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, [Trivy](https://trivy.dev) for the third-party image scan, and [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check.
-- Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes.
+- Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes. The proxy has its own `traefik` namespace, made by hand with its certificate before the first run; Helm makes it only if it is missing.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.
 - Metrics: Prometheus, from the official Helm chart 29.49.0 (Prometheus v3.16.0).
 - Image scanner: Trivy Operator v0.37.0, from Aqua Security's Helm chart 0.39.0.
 - Dashboards: Grafana 13.4.0, from the Grafana community's Helm chart 14.9.0, at `localhost:8082` on the local machine only.
 - Logs: Loki 3.7.10, from the Grafana community's Helm chart 21.6.0, collected by Fluent Bit 5.2.1 from Fluent Bit's Helm chart 0.58.3.
+- Proxy: Traefik v3.8.2, from Traefik's Helm chart 43.2.0 with its image raised from v3.8.1 for security fixes, with routes written with [Gateway API](https://gateway-api.sigs.k8s.io) v1.7.0, Kubernetes' current routing standard. The chart no longer ships the Gateway API definitions, so the pipeline applies them, pinned, before the charts.
+- Certificate: one self-signed certificate, made with openssl and trusted by hand on the local machine. No certificate service runs in the cluster.
 
 ## Setup
 Run these from the root of this repo.
@@ -45,7 +52,8 @@ Run these from the root of this repo.
    git config core.hooksPath .githooks
    git config pipeline.kubeconfig <admin-kubeconfig>
    ```
-4. Put the stack in place with a first run: make a test branch from `main` and commit on it (see Pipeline). The run installs all five charts.
+4. Make the https certificate, trust it on the local machine, and store it in the cluster, which makes the `traefik` namespace (see Proxy).
+5. Put the stack in place with a first run: make a test branch from `main` and commit on it (see Pipeline). The run installs every chart.
 
 > **Note: moving from the sync agent.** A cluster where the sync agent installed the observability stack from `calendar-notes-gitops`'s `observability/` folder is taken over in place, so the running stack, with its stored logs and numbers, is never removed. Do it once, before the first run, with the admin login. Suspending each item first stops the sync agent from removing what it installed when the item goes:
 > ```sh
@@ -84,7 +92,7 @@ flowchart TD
   check -- "another run going, other branch, uncommitted file, or main moved past it" --> refused(["Refused: nothing else runs"])
   check -- "ok" --> desired["Desired-state check"]
   desired --> scan["Third-party image scan"]
-  scan --> install["Install: dashboard views, then every chart"]
+  scan --> install["Install: dashboard views, Gateway API definitions, then every chart"]
   install --> main["Main: move main forward, delete the test branch"]
   main --> passed(["Passed: the folder is on main"])
   install -- "a chart fails: it is rolled back" --> failed(["Failed: the branch is kept, main stays put"])
@@ -96,7 +104,7 @@ Stages run fastest first, and a failing step stops the run with a `FAILED` line 
 - **Branch check:** the run claims the lock (see below), finds yq, and is on a test branch, everything is committed, `main` has not moved past it, and every commit on the branch has a typed message (see Commit messages). Any other branch is refused. Uncommitted or untracked files are refused too, because the stages install the files on disk but `main` moves to the commit. If `main` has moved since the branch began, bring the branch up to date with `main` and run again.
 - **Desired-state check:** the script tests pass (see Script tests below); then the dashboard views in `observability/` build with Kustomize, and every chart in `helmfile.d/` fills in with its settings file. The observability stack is then filled in with its off settings too, and yq checks that every part comes out at zero pods or with the node rule that parks it (see Turning the stack off and on). It needs the internet to fetch the charts, but no cluster.
 - **Third-party image scan:** every image the charts run is scanned with Trivy for known security problems. See Third-party image scan below.
-- **Install:** with the admin login, the dashboard views are applied first, because Grafana reads them at start-up, then `helmfile sync` installs or upgrades each chart in turn. A chart counts as installed once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, and the run fails, so the stack stays as it was before the change. Charts installed before it in the same run keep their new version. The run installs the usual settings, so a stack that was turned off comes back on.
+- **Install:** with the admin login, the dashboard views are applied first, because Grafana reads them at start-up, then the Gateway API definitions the proxy needs, pinned in `pipeline.sh`, then `helmfile sync` installs or upgrades each chart in turn. A chart counts as installed once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, and the run fails, so the stack stays as it was before the change. Charts installed before it in the same run keep their new version. The run installs the usual settings, so a stack that was turned off comes back on.
 - **Main:** the run's changelog section is committed (see Changelog), and `main` moves forward to that commit. The folder then switches to `main`, which holds the same commit, so no file changes, and the test branch is deleted. A failed run never gets here, so it leaves `main` alone and keeps its test branch.
 
 Runs go one at a time. A run takes a lock folder in the system's temp folder as its first step, and a run that finds another one going fails at once and changes nothing. A lock left by a run that is no longer running, such as after a crash, is cleared by the next run. The lock is removed when the run ends: pass, fail or Ctrl-C. It is not the `calendar-notes-gitops` pipeline's lock, so the two pipelines can run at the same time.
@@ -105,7 +113,7 @@ A passing run ends with `Pipeline passed`, and a run that failed or was stopped 
 
 A fault found after a pass is fixed forward, with a new change: there are no versions to roll back to. `git revert` on a test branch undoes a change the same way.
 
-Nothing installs the stack on a new or rebuilt cluster until a run does. With nothing to change, start one from a test branch with an empty commit:
+Nothing installs the stack on a new or rebuilt cluster until a run does. A rebuilt cluster needs the certificate stored again first (see Storing the certificate). With nothing to change, start one from a test branch with an empty commit:
 ```sh
 git switch -c test/reinstall main
 git commit --allow-empty -m "chore: install the stack on a rebuilt cluster"
@@ -128,7 +136,7 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 ### Script tests
 `./scripts/script-tests.sh` tests `pipeline.sh` itself, with no cluster, Helm or Trivy. It needs yq, which the off settings tests use to read their sample charts. It shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `./scripts/script-tests.sh --formatter tap` lists every test. The pipeline runs them first in its Desired-state check, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
 
-The behavioral tests (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway platform repo. Mock tools in `scripts/tests/fakes/` take the place of `kubectl`, `helmfile` and `trivy`: they record each call and pass. The real yq reads what the mocks print. The mock `helmfile` fills in the charts as one third-party image, fills in the off settings as sample charts that each test can set or fail, and its install passes or fails as each test sets; the mock `trivy` finds a finding or not, as each test sets. They check that a run on a test branch applies the dashboard views and then installs the charts with the admin login, scans each image with the allow list and the VEX file, moves `main` forward and deletes the test branch; that a chart that fails to install fails the run, with `main` and the test branch kept; that off settings that leave a part running, or don't fill in, fail the run before anything is installed, naming only the parts left running; that a finding stops the run before anything is installed; that a run without yq is refused before any check; and that a run on another branch is refused. The throwaway repo's `scripts/script-tests.sh` is a mock, so a test run never starts the script tests inside itself.
+The behavioral tests (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway platform repo. Mock tools in `scripts/tests/fakes/` take the place of `kubectl`, `helmfile` and `trivy`: they record each call and pass. The real yq reads what the mocks print. The mock `helmfile` fills in the charts as one third-party image, fills in the off settings as sample charts that each test can set or fail, and its install passes or fails as each test sets; the mock `trivy` finds a finding or not, as each test sets. They check that a run on a test branch applies the dashboard views, then the Gateway API definitions, and then installs the charts with the admin login, scans each image with the allow list and the VEX file, moves `main` forward and deletes the test branch; that a chart that fails to install fails the run, with `main` and the test branch kept; that off settings that leave a part running, or don't fill in, fail the run before anything is installed, naming only the parts left running; that a finding stops the run before anything is installed; that a run without yq is refused before any check; and that a run on another branch is refused. The throwaway repo's `scripts/script-tests.sh` is a mock, so a test run never starts the script tests inside itself.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -212,6 +220,91 @@ The pipeline needs git-cliff 2.14 or later. Download it from its [releases page]
 git config pipeline.gitCliff <tools-dir>/git-cliff
 ```
 A run started by a hook takes `CLIFF` from that setting when it is not already set. Without either, the pipeline uses the git-cliff on the PATH.
+
+## Proxy
+
+Traefik sits in front of the web app and handles https for every stack. It is installed by this repo's pipeline, like the observability stack, but from its own file, `helmfile.d/10-proxy.yaml`, in its own `traefik` namespace, so switching the observability stack off leaves it running.
+
+- **Routes:** Traefik reads routes written with Gateway API. This repo installs the Gateway API definitions and one shared Gateway, `traefik-gateway`, and `calendar-notes-gitops` gives each stack its own route to it. The Gateway takes routes from every namespace.
+- **Address:** https on node port 30081, which the cluster that `calendar-notes-infra` builds maps to `localhost:8081`. Plain http stays inside the cluster.
+- **Certificate:** one self-signed certificate covers `localhost` and the pipelines' test address, `calendar-notes-control-plane`, for one year. It is trusted by hand on the local machine, and stored in the cluster as the `calendar-notes-tls` secret in the `traefik` namespace, before the first run and again after each cluster rebuild. Its private key never goes into a repo.
+
+Without the secret, the Gateway has no certificate and serves nothing.
+
+### Making the certificate
+
+Keep the certificate and its key in a folder outside every repo, `<cert-dir>`. The steps need a Unix shell and openssl: macOS and Linux have both. On Windows, run them in Git Bash, which comes with Git for Windows and includes openssl, or in WSL, the same shells the pipeline needs there.
+
+1. Write the certificate's settings: its two names, and that it is a website certificate for https only, not an authority that could sign others. Every system accepts these settings, and some, such as macOS, refuse a self-signed certificate without the last two:
+   ```sh
+   cat > <cert-dir>/calendar-notes.cnf <<'CNF'
+   [req]
+   distinguished_name = dn
+   x509_extensions = ext
+   prompt = no
+   [dn]
+   CN = localhost
+   [ext]
+   basicConstraints = critical, CA:FALSE
+   keyUsage = critical, digitalSignature, keyEncipherment
+   extendedKeyUsage = serverAuth
+   subjectAltName = DNS:localhost, DNS:calendar-notes-control-plane
+   CNF
+   ```
+2. Make the key and the certificate, valid for 365 days, and make the key readable by its owner only:
+   ```sh
+   openssl req -x509 -newkey rsa:2048 -nodes -days 365 -config <cert-dir>/calendar-notes.cnf -keyout <cert-dir>/calendar-notes.key -out <cert-dir>/calendar-notes.crt
+   chmod 600 <cert-dir>/calendar-notes.key
+   ```
+3. Check its names and end date:
+   ```sh
+   openssl x509 -in <cert-dir>/calendar-notes.crt -noout -enddate -text | grep -E 'notAfter=|DNS:'
+   ```
+
+### Trusting the certificate
+
+Add the certificate to the local machine's trust store, so browsers open the app with no warning. Firefox keeps its own list: import the certificate there under Settings, Privacy & Security, Certificates.
+
+- **macOS**, in the System keychain, trusted for websites:
+  ```sh
+  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain <cert-dir>/calendar-notes.crt
+  ```
+- **Windows**, in the Trusted Root store, from a terminal run as administrator. Git Bash takes the path as below, and Command Prompt or PowerShell take it with backslashes. With WSL, copy the certificate to a Windows folder and run this in Windows, as browsers on Windows don't read the store inside WSL:
+  ```sh
+  certutil -addstore -f Root <cert-dir>/calendar-notes.crt
+  ```
+- **Linux**, in the shared browser store that Chrome reads, with `certutil` from the NSS tools package:
+  ```sh
+  certutil -d sql:$HOME/.pki/nssdb -A -t "P,," -n calendar-notes -i <cert-dir>/calendar-notes.crt
+  ```
+
+### Storing the certificate
+
+Before the first run, and again on a rebuilt cluster, make the `traefik` namespace and store the certificate and key in it as the `calendar-notes-tls` secret, with the admin login. Both commands also work when the namespace or secret already exists, and the second replaces the secret:
+
+```sh
+kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes create namespace traefik --dry-run=client -o yaml | kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes apply -f -
+kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes -n traefik create secret tls calendar-notes-tls --cert <cert-dir>/calendar-notes.crt --key <cert-dir>/calendar-notes.key --dry-run=client -o yaml | kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes apply -f -
+```
+
+Once a run has installed Traefik, the Gateway picks the secret up within seconds, and a replaced secret too. To check, `PROGRAMMED` should say `True`, and `https://localhost:8081` should open with no certificate warning:
+
+```sh
+kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes -n traefik get gateway traefik-gateway
+```
+
+### Renewing the certificate
+
+The certificate ends a year after it was made. Before then:
+
+1. Remove the old certificate from the trust store. On macOS, by its fingerprint, before the file is replaced:
+   ```sh
+   sudo security delete-certificate -Z "$(openssl x509 -in <cert-dir>/calendar-notes.crt -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)" /Library/Keychains/System.keychain
+   ```
+   On Windows, `certutil -delstore Root localhost`, in a terminal run as administrator, in Windows itself with WSL; on Linux, `certutil -d sql:$HOME/.pki/nssdb -D -n calendar-notes`.
+2. Make a new one (see Making the certificate), trust it (see Trusting the certificate), and store it again (see Storing the certificate), which replaces the secret.
+
+If the key ever leaks, do the same at once: a leaked key can fake only the names in the certificate, and only to a machine that trusts it.
 
 ## Observability
 What runs beside the web app to watch it, in the real stack only: the metrics collector, the log store with its collector, the image scanner and the dashboards. They are five Helm charts, listed in `helmfile.d/20-observability.yaml.gotmpl`, with their settings and the dashboard views in `observability/`. The pipeline installs them (see Pipeline), and the sync agent never touches them. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
@@ -502,7 +595,7 @@ With a Helm that is not on the PATH, add `--helm-binary <tools-dir>/helm` after 
 
 - Off adds each chart's off settings from `observability/off/`: the metrics collector (with kube-state-metrics), the image scanner (with its scan server) and the dashboards go to zero pods. The log store's chart ignores a pod count of zero, and the log collector runs one pod per node, so both get a node rule that no node matches (`calendar-notes/stack: off`). The log store's pod then waits as Pending, using no memory, and the log collector's pod goes away. Off takes a few seconds.
 - On installs the usual settings again, and waits until every pod is up, about a minute.
-- Nothing is uninstalled, so the stored numbers and logs stay on their disks and show again once the stack is back. The web app and its own log reader, in `calendar-notes-gitops`, keep running.
+- Nothing is uninstalled, so the stored numbers and logs stay on their disks and show again once the stack is back. The web app and its own log reader, in `calendar-notes-gitops`, and the proxy, in its own file, keep running.
 - While the stack is off, there are no dashboards at `localhost:8082`, no new numbers or logs are collected, and no new images are scanned. What happened while it was off is not recorded.
 - A pipeline run installs the usual settings, so it turns the stack back on. Run the off command again afterwards to keep it off.
 - A chart upgrade can quietly stop an off setting from working, as Helm ignores a setting name a chart doesn't know. The pipeline catches it: it fills in the charts with the off settings, and fails the run, naming each part, unless every part comes out at zero pods or with the node rule. Fix that chart's file in `observability/off/`.

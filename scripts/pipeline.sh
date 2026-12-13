@@ -5,7 +5,7 @@
 #   Branch check:           one run at a time: a run that finds another going fails. yq is there. The run is on a test branch (test/<name>), everything is committed, main has not moved past it, and every commit on the branch has a typed message (scripts/commit-message.sh).
 #   Desired-state check:    the script tests pass, which fail when bats is missing. The dashboard views (observability/) build, and every chart in helmfile.d/ fills in with its settings file. The observability stack also fills in with its off settings, and every part comes out at zero pods or parked by the node rule. It needs Helm, Helmfile, yq and the internet, but no cluster.
 #   Third-party image scan: every image the charts run is scanned for known security problems. High and critical findings stop the run, unless listed in .trivyignore.yaml with a reason and an end date, or stated not affected in vex.openvex.json. Lower findings are not shown; the image scanner in the cluster records them. It needs Trivy and the internet.
-#   Install:                the dashboard views, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
+#   Install:                the dashboard views, the Gateway API definitions the proxy needs, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
 #   Main:                   a CHANGELOG.md section for this run, named by its date and commit, is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit. The folder then switches to main, and the test branch is deleted.
 #
 # Its script conventions are in SCRIPTS.md.
@@ -39,6 +39,9 @@ readonly park_label="calendar-notes/stack"
 
 # The real cluster's admin login, as kind names it. The charts make cluster-wide items, such as the image scanner's own item types, so a narrower login would not do.
 readonly context="kind-calendar-notes"
+
+# The Gateway API definitions the proxy needs, pinned to the version the Traefik chart in helmfile.d/10-proxy.yaml asks for. That chart no longer ships them, so the pipeline applies them before the charts. Raise this version when a Traefik chart upgrade asks for a newer one.
+readonly gateway_api_definitions="https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
 
 # The allow list of reviewed findings whose risky code runs here, and the "not affected" statements for findings whose risky code never runs here.
 readonly allow_list=".trivyignore.yaml"
@@ -229,6 +232,11 @@ apply_views() {
   "$kubectl" --kubeconfig "$PIPELINE_KUBECONFIG" --context "$context" apply --server-side --force-conflicts -k observability
 }
 
+# apply_gateway_api: applies the Gateway API definitions to the real stack. "--server-side" is needed because some definitions are too large for the record a plain apply keeps of its last change.
+apply_gateway_api() {
+  "$kubectl" --kubeconfig "$PIPELINE_KUBECONFIG" --context "$context" apply --server-side -f "$gateway_api_definitions"
+}
+
 # install_charts: installs or upgrades every chart in the real stack, one at a time, as helmfile.d/ sets them. With no environment, the observability stack is installed on, even when it was switched off.
 install_charts() {
   KUBECONFIG="$PIPELINE_KUBECONFIG" "$helmfile" --helm-binary "$helm" --kube-context "$context" sync
@@ -334,12 +342,13 @@ third_party_scan() {
   step "$stage_name" "Scan the images, high and critical findings" check_findings
 }
 
-# install: the views go first, because Grafana reads them at start-up.
+# install: the views go first, because Grafana reads them at start-up, and the Gateway API definitions go before the charts, because Traefik's Gateway is one of those definitions' items.
 # Use it as: run_stage "<name>" install
 install() {
   local stage_name=$1
   step "$stage_name" "Check the login" check_login
   step "$stage_name" "Apply the dashboard views" apply_views
+  step "$stage_name" "Apply the Gateway API definitions" apply_gateway_api
   step "$stage_name" "Install the charts" install_charts
 }
 
