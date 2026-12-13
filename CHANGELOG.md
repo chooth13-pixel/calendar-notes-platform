@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-13 (013ca1d)
+
+### Added
+
+- Switch the observability stack off and on with Helmfile
+
 ## 2026-12-07 (c1d1106)
 
 ### Fixed
