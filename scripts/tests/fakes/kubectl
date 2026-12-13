@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
 # A mock of kubectl in the script tests. It records the call and passes.
-# Asked to list items ("get"), it prints FAKE_STACK_PARTS, the stack's parts as a test sets them, ending with a newline, as kubectl's own list does.
 echo "kubectl $*" >> "$FAKE_LOG"
-[[ " $* " == *" get "* && -n "${FAKE_STACK_PARTS:-}" ]] && printf '%s\n' "$FAKE_STACK_PARTS"
 exit 0

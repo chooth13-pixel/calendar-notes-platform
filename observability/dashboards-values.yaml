@@ -1,4 +1,4 @@
-# The Grafana chart's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# The Grafana chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 # Node port 30082 is mapped to localhost:8082 by the cluster that calendar-notes-infra builds, on the local machine only.
 service:
   type: NodePort

@@ -10,6 +10,7 @@ unset $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p')
 [ -n "${HELM:-}" ] || HELM=$(git config --type=path --get pipeline.helm)
 [ -n "${HELMFILE:-}" ] || HELMFILE=$(git config --type=path --get pipeline.helmfile)
 [ -n "${TRIVY:-}" ] || TRIVY=$(git config --type=path --get pipeline.trivy)
+[ -n "${YQ:-}" ] || YQ=$(git config --type=path --get pipeline.yq)
 [ -n "${CLIFF:-}" ] || CLIFF=$(git config --type=path --get pipeline.gitCliff)
-export PIPELINE_KUBECONFIG KUBECTL HELM HELMFILE TRIVY CLIFF
+export PIPELINE_KUBECONFIG KUBECTL HELM HELMFILE TRIVY YQ CLIFF
 exec ./scripts/pipeline.sh

@@ -1,8 +1,28 @@
 #!/usr/bin/env bash
 # A mock of helmfile in the script tests. It records the call, with the login it was given in KUBECONFIG, and passes.
 # Asked to fill in the charts, it prints one container with a third-party image, so the image scan has an image to scan.
+# Asked to fill in the charts with the off settings, it ends with FAKE_OFF_RESULT, which tests set to 1 for an off file that doesn't fill in, and prints FAKE_OFF_CHARTS, or by default one part at zero pods and one parked part.
 # Asked to install the charts, it ends with FAKE_INSTALL_RESULT, which tests set to 1 for a chart that fails to install and is rolled back.
 echo "helmfile $* (KUBECONFIG=${KUBECONFIG:-})" >> "$FAKE_LOG"
+default_off_charts='kind: Deployment
+metadata:
+  name: grafana
+spec:
+  replicas: 0
+---
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+spec:
+  template:
+    spec:
+      nodeSelector:
+        calendar-notes/stack: "off"'
+if [[ " $* " == *" --environment off "* && " $* " == *" template "* ]]; then
+  [ "${FAKE_OFF_RESULT:-0}" -eq 0 ] || exit "$FAKE_OFF_RESULT"
+  printf '%s\n' "${FAKE_OFF_CHARTS:-$default_off_charts}"
+  exit 0
+fi
 [[ " $* " == *" template "* ]] && printf 'containers:\n  - name: tool\n    image: "quay.io/example/tool:1.0"\n'
 [[ " $* " == *" sync "* ]] && exit "${FAKE_INSTALL_RESULT:-0}"
 exit 0

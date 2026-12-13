@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy. They check a run on a test branch: what it installs and how main moves, a chart that fails to install, a finding that stops the run, and a run on another branch. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: what it installs and how main moves, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
 
 load helpers
 
@@ -68,6 +68,109 @@ setup() {
   assert_output "$before"
   run git -C "$PLATFORM" branch --show-current
   assert_output "test/grafana-14.7.0"
+}
+
+# Feature: Off settings
+
+# GIVEN a test branch with a chart change
+# WHEN the pipeline runs
+# THEN the observability stack is filled in with its off settings
+@test "given a test branch with a chart change, when the pipeline runs, then the observability stack is filled in with its off settings" {
+  # Arrange
+  set_test_branch grafana-14.7.0
+  stub_scan_result 0
+  stub_install_result 0
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  assert_success
+  run grep --fixed-strings "helmfile --quiet --helm-binary helm --file helmfile.d/20-observability.yaml.gotmpl --environment off template " "$FAKE_LOG"
+  assert_success
+}
+
+# GIVEN a test branch with a chart change
+# WHEN the pipeline runs
+# AND the off settings leave parts running
+# THEN the run fails, naming only the parts left running
+# AND nothing is installed
+@test "given a test branch with a chart change, when the pipeline runs and the off settings leave parts running, then the run fails naming only the parts left running and nothing is installed" {
+  # Arrange
+  set_test_branch grafana-14.7.0
+  stub_scan_result 0
+  stub_install_result 0
+  stub_off_charts "kind: Deployment
+metadata:
+  name: prometheus-server
+spec:
+  replicas: 0
+---
+kind: StatefulSet
+metadata:
+  name: loki
+spec:
+  replicas: 1
+  template:
+    spec:
+      nodeSelector:
+        calendar-notes/stack: \"off\"
+---
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  template:
+    spec: {}
+---
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+spec:
+  template:
+    spec: {}
+---
+kind: Service
+metadata:
+  name: grafana"
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial 'FAILED: Desired-state check, at "Check the off settings stop every part".'
+  assert_line "Deployment/grafana"
+  assert_line "DaemonSet/fluent-bit"
+  refute_line "Deployment/prometheus-server"
+  refute_line "StatefulSet/loki"
+  refute_line "Service/grafana"
+  refute_line "Deployment/fluent-bit"
+  refute_line "DaemonSet/grafana"
+  run grep --extended-regexp "^(kubectl .* apply|helmfile .* sync)" "$FAKE_LOG"
+  assert_failure
+}
+
+# GIVEN a test branch with a chart change
+# WHEN the pipeline runs
+# AND an off settings file does not fill in
+# THEN the run fails
+# AND nothing is installed
+@test "given a test branch with a chart change, when the pipeline runs and an off settings file does not fill in, then the run fails and nothing is installed" {
+  # Arrange
+  set_test_branch grafana-14.7.0
+  stub_scan_result 0
+  stub_install_result 0
+  stub_off_result 1
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial 'FAILED: Desired-state check, at "Check the off settings stop every part".'
+  run grep --extended-regexp "^(kubectl .* apply|helmfile .* sync)" "$FAKE_LOG"
+  assert_failure
 }
 
 # Feature: Third-party image scan
@@ -144,7 +247,7 @@ setup() {
 @test "given a change committed on a branch that is not a test branch, when the pipeline runs, then it is refused and nothing is installed" {
   # Arrange
   git -C "$PLATFORM" switch --quiet -c dev
-  echo "# draft" >> "$PLATFORM/helmfile.yaml"
+  echo "# draft" >> "$PLATFORM/helmfile.d/20-observability.yaml.gotmpl"
   git -C "$PLATFORM" commit --quiet --all --message "Draft"
   stub_scan_result 0
   stub_install_result 0

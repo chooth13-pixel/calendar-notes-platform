@@ -2,8 +2,8 @@
 #
 # The calendar-notes-platform pipeline. Stages run fastest first, and a failing stage stops the run.
 #
-#   Branch check:           one run at a time: a run that finds another going fails. The run is on a test branch (test/<name>), everything is committed, main has not moved past it, and every commit on the branch has a typed message (scripts/commit-message.sh).
-#   Desired-state check:    the script tests pass, which fail when bats is missing. The dashboard views (observability/) build, and every chart in helmfile.yaml fills in with its settings file. It needs Helm, Helmfile and the internet, but no cluster.
+#   Branch check:           one run at a time: a run that finds another going fails. yq is there. The run is on a test branch (test/<name>), everything is committed, main has not moved past it, and every commit on the branch has a typed message (scripts/commit-message.sh).
+#   Desired-state check:    the script tests pass, which fail when bats is missing. The dashboard views (observability/) build, and every chart in helmfile.d/ fills in with its settings file. The observability stack also fills in with its off settings, and every part comes out at zero pods or parked by the node rule. It needs Helm, Helmfile, yq and the internet, but no cluster.
 #   Third-party image scan: every image the charts run is scanned for known security problems. High and critical findings stop the run, unless listed in .trivyignore.yaml with a reason and an end date, or stated not affected in vex.openvex.json. Lower findings are not shown; the image scanner in the cluster records them. It needs Trivy and the internet.
 #   Install:                the dashboard views, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
 #   Main:                   a CHANGELOG.md section for this run, named by its date and commit, is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit. The folder then switches to main, and the test branch is deleted.
@@ -24,11 +24,18 @@ cd "$(dirname "$0")/.."
 
 readonly run_start=$SECONDS
 
-# The kubectl, helm, helmfile and trivy to use. KUBECTL, HELM, HELMFILE and TRIVY can name other ones, such as copies that are not on the PATH.
+# The kubectl, helm, helmfile, trivy and yq to use. KUBECTL, HELM, HELMFILE, TRIVY and YQ can name other ones, such as copies that are not on the PATH.
 readonly kubectl="${KUBECTL:-kubectl}"
 readonly helm="${HELM:-helm}"
 readonly helmfile="${HELMFILE:-helmfile}"
 readonly trivy="${TRIVY:-trivy}"
+readonly yq="${YQ:-yq}"
+
+# The observability stack's own helmfile, the only one with off settings.
+readonly observability_file="helmfile.d/20-observability.yaml.gotmpl"
+
+# The node label that parks a pod: no node has it, so a part that carries it runs no pod.
+readonly park_label="calendar-notes/stack"
 
 # The real cluster's admin login, as kind names it. The charts make cluster-wide items, such as the image scanner's own item types, so a narrower login would not do.
 readonly context="kind-calendar-notes"
@@ -132,6 +139,13 @@ claim_lock() {
   echo $$ > "$lock/pid"
 }
 
+# check_yq: fails, with a message, when the yq to use can't be found, so a run never stops partway through its checks for it.
+check_yq() {
+  command -v "$yq" > /dev/null && return 0
+  echo "yq was not found at \"$yq\". Install it, or name it in YQ (see README.md, Pipeline)."
+  return 1
+}
+
 ## Desired-state check
 
 # build_views: builds the dashboard views, and fails when they do not build. The built files are not needed, so they are hidden; errors still show.
@@ -139,7 +153,7 @@ build_views() {
   "$kubectl" kustomize observability > /dev/null
 }
 
-# render_charts: prints every chart in helmfile.yaml filled in with its settings file, as it is installed.
+# render_charts: prints every chart in helmfile.d/ filled in with its settings file, as it is installed.
 render_charts() {
   "$helmfile" --quiet --helm-binary "$helm" template
 }
@@ -147,6 +161,36 @@ render_charts() {
 # check_charts: fails when a chart does not fill in. The filled-in charts are not needed here, so they are hidden; errors still show.
 check_charts() {
   render_charts > /dev/null
+}
+
+# render_off: prints the observability stack's charts filled in with their off settings, as switching it off installs them.
+render_off() {
+  "$helmfile" --quiet --helm-binary "$helm" --file "$observability_file" --environment off template
+}
+
+# still_on: reads filled-in charts and prints each part that would still run a pod, one per line, as "<kind>/<name>".
+# "eval" reads one object at a time: "eval-all" would read them all together, and joining their fields with "+" would mix one object's kind with another's name.
+# Helm ignores a setting a chart doesn't know, and a chart can ignore one it knows, so a chart upgrade can quietly leave a part on; only the filled-in charts show it. A part without replicas runs one pod.
+# Use it as: render_off | still_on
+still_on() {
+  "$yq" eval --no-doc "
+    select(.kind == \"Deployment\" or .kind == \"StatefulSet\" or .kind == \"DaemonSet\")
+    | select(
+        (.spec.template.spec.nodeSelector[\"$park_label\"] // \"\") != \"off\"
+        and (.kind == \"DaemonSet\" or (.spec.replicas // 1) != 0)
+      )
+    | .kind + \"/\" + .metadata.name
+  " -
+}
+
+# check_off: fails, naming each part, when the off settings don't fill in, or leave any part running.
+check_off() {
+  local charts left_on
+  charts=$(render_off) || return 1
+  left_on=$(still_on <<< "$charts") || return 1
+  [ -z "$left_on" ] && return 0
+  printf '%s\n%s\n' "These parts still run with the off settings. Check their settings in observability/off/ against the chart:" "$left_on"
+  return 1
 }
 
 ## Third-party image scan
@@ -185,7 +229,7 @@ apply_views() {
   "$kubectl" --kubeconfig "$PIPELINE_KUBECONFIG" --context "$context" apply --server-side --force-conflicts -k observability
 }
 
-# install_charts: installs or upgrades every chart in the real stack, one at a time, as helmfile.yaml sets them.
+# install_charts: installs or upgrades every chart in the real stack, one at a time, as helmfile.d/ sets them. With no environment, the observability stack is installed on, even when it was switched off.
 install_charts() {
   KUBECONFIG="$PIPELINE_KUBECONFIG" "$helmfile" --helm-binary "$helm" --kube-context "$context" sync
 }
@@ -267,6 +311,7 @@ say_failed() {
 branch_check() {
   local stage_name=$1
   step "$stage_name" "Claim the run" claim_lock "$lock_dir"
+  step "$stage_name" "Check yq is there" check_yq
   step "$stage_name" "Check it is a test branch" check_test_branch "$branch"
   step "$stage_name" "Check everything is committed" check_committed
   step "$stage_name" "Check main has not moved past it" check_up_to_date
@@ -279,6 +324,7 @@ desired_state_check() {
   step "$stage_name" "Script tests" env REQUIRE_BATS=1 ./scripts/script-tests.sh
   step "$stage_name" "Build the dashboard views" build_views
   step "$stage_name" "Fill in every chart" check_charts
+  step "$stage_name" "Check the off settings stop every part" check_off
 }
 
 # Use it as: run_stage "<name>" third_party_scan

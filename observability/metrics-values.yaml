@@ -1,4 +1,4 @@
-# The Prometheus chart's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# The Prometheus chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 # Only the Prometheus server and kube-state-metrics run. Alerts come in a later phase.
 alertmanager:
   enabled: false

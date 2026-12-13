@@ -1,4 +1,4 @@
-# The image scanner's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# The image scanner's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 operator:
   # Only images are checked for known security problems. The other checks are switched off to save memory, because the plan asks only for image findings.
   vulnerabilityScannerEnabled: true

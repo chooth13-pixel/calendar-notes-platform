@@ -1,4 +1,4 @@
-# The Loki chart's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# The Loki chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 # One process does everything (monolithic mode), and keeps its data on a disk in the cluster, so it needs no object storage. Rebuilding the cluster loses the entries.
 deploymentMode: Monolithic
 loki:

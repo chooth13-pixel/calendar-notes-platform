@@ -22,14 +22,14 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
   - [Turning the stack off and on](#turning-the-stack-off-and-on)
 
 ## Build-time choices
-- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in one file, `helmfile.yaml`. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
-- Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, and [Trivy](https://trivy.dev) for the third-party image scan.
+- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services; today that is `20-observability.yaml.gotmpl`, the observability stack. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
+- Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, [Trivy](https://trivy.dev) for the third-party image scan, and [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check.
 - Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.
 - Metrics: Prometheus, from the official Helm chart 29.49.0 (Prometheus v3.16.0).
-- Image scanner: Trivy Operator v0.36.1, from Aqua Security's Helm chart 0.38.1.
-- Dashboards: Grafana 13.3.2, from the Grafana community's Helm chart 14.6.1, at `localhost:8082` on the local machine only.
+- Image scanner: Trivy Operator v0.37.0, from Aqua Security's Helm chart 0.39.0.
+- Dashboards: Grafana 13.4.0, from the Grafana community's Helm chart 14.9.0, at `localhost:8082` on the local machine only.
 - Logs: Loki 3.7.10, from the Grafana community's Helm chart 21.6.0, collected by Fluent Bit 5.2.1 from Fluent Bit's Helm chart 0.58.3.
 
 ## Setup
@@ -58,7 +58,7 @@ Run these from the root of this repo.
 > ```
 > Then apply `calendar-notes-infra`, which removes the `calendar-notes-observability` item, and drop `observability/` from `calendar-notes-gitops`. `helm list -n calendar-notes` should still show the five releases as `deployed`.
 >
-> The sync agent's Helm controller still owns the releases' fields in the cluster, so Helm 4 refuses to change them until it takes them over. Do that once, by hand, for each release in `helmfile.yaml`, with the same chart, version and settings file, and `--force-conflicts`. For example:
+> The sync agent's Helm controller still owns the releases' fields in the cluster, so Helm 4 refuses to change them until it takes them over. Do that once, by hand, for each release in `helmfile.d/20-observability.yaml.gotmpl`, with the same chart, version and settings file, and `--force-conflicts`. For example:
 > ```sh
 > helm upgrade grafana grafana-community/grafana --version <version> -n calendar-notes --kube-context kind-calendar-notes -f observability/dashboards-values.yaml --force-conflicts --wait
 > ```
@@ -70,9 +70,9 @@ Run these from the root of this repo.
 PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 ```
 
-> **Note: tools not on the PATH.** The pipeline finds kubectl, helm, helmfile and trivy on the PATH. To use copies kept elsewhere, name them in `KUBECTL`, `HELM`, `HELMFILE` and `TRIVY`:
+> **Note: tools not on the PATH.** The pipeline finds kubectl, helm, helmfile, trivy and yq on the PATH. To use copies kept elsewhere, name them in `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY` and `YQ`:
 > ```sh
-> KUBECTL=<tools-dir>/kubectl HELM=<tools-dir>/helm HELMFILE=<tools-dir>/helmfile TRIVY=<tools-dir>/trivy PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
+> KUBECTL=<tools-dir>/kubectl HELM=<tools-dir>/helm HELMFILE=<tools-dir>/helmfile TRIVY=<tools-dir>/trivy YQ=<tools-dir>/yq PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 > ```
 
 Its script conventions are in [SCRIPTS.md](SCRIPTS.md).
@@ -93,10 +93,10 @@ flowchart TD
 
 Stages run fastest first, and a failing step stops the run with a `FAILED` line naming the stage and step. It has five stages:
 
-- **Branch check:** the run claims the lock (see below), and is on a test branch, everything is committed, `main` has not moved past it, and every commit on the branch has a typed message (see Commit messages). Any other branch is refused. Uncommitted or untracked files are refused too, because the stages install the files on disk but `main` moves to the commit. If `main` has moved since the branch began, bring the branch up to date with `main` and run again.
-- **Desired-state check:** the script tests pass (see Script tests below); then the dashboard views in `observability/` build with Kustomize, and every chart in `helmfile.yaml` fills in with its settings file. It needs the internet to fetch the charts, but no cluster.
+- **Branch check:** the run claims the lock (see below), finds yq, and is on a test branch, everything is committed, `main` has not moved past it, and every commit on the branch has a typed message (see Commit messages). Any other branch is refused. Uncommitted or untracked files are refused too, because the stages install the files on disk but `main` moves to the commit. If `main` has moved since the branch began, bring the branch up to date with `main` and run again.
+- **Desired-state check:** the script tests pass (see Script tests below); then the dashboard views in `observability/` build with Kustomize, and every chart in `helmfile.d/` fills in with its settings file. The observability stack is then filled in with its off settings too, and yq checks that every part comes out at zero pods or with the node rule that parks it (see Turning the stack off and on). It needs the internet to fetch the charts, but no cluster.
 - **Third-party image scan:** every image the charts run is scanned with Trivy for known security problems. See Third-party image scan below.
-- **Install:** with the admin login, the dashboard views are applied first, because Grafana reads them at start-up, then `helmfile sync` installs or upgrades each chart in turn. A chart counts as installed once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, and the run fails, so the stack stays as it was before the change. Charts installed before it in the same run keep their new version.
+- **Install:** with the admin login, the dashboard views are applied first, because Grafana reads them at start-up, then `helmfile sync` installs or upgrades each chart in turn. A chart counts as installed once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, and the run fails, so the stack stays as it was before the change. Charts installed before it in the same run keep their new version. The run installs the usual settings, so a stack that was turned off comes back on.
 - **Main:** the run's changelog section is committed (see Changelog), and `main` moves forward to that commit. The folder then switches to `main`, which holds the same commit, so no file changes, and the test branch is deleted. A failed run never gets here, so it leaves `main` alone and keeps its test branch.
 
 Runs go one at a time. A run takes a lock folder in the system's temp folder as its first step, and a run that finds another one going fails at once and changes nothing. A lock left by a run that is no longer running, such as after a crash, is cleared by the next run. The lock is removed when the run ends: pass, fail or Ctrl-C. It is not the `calendar-notes-gitops` pipeline's lock, so the two pipelines can run at the same time.
@@ -114,7 +114,7 @@ git commit --allow-empty -m "chore: install the stack on a rebuilt cluster"
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline on their own whenever a test branch changes: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A change on any other branch starts nothing. A commit on `main`, including a merge commit, is refused, because `main` only moves when a run passes. Make the test branch from `main`, named `test/<name>`, such as `test/grafana-14.7.0`.
 
-A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFILE` and `TRIVY` from this copy's own git config when they are not already set. Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
+A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY` and `YQ` from this copy's own git config when they are not already set. Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
 
 > **Note: tools not on the PATH.** To use copies kept elsewhere, set them once in git config too:
 > ```sh
@@ -122,14 +122,13 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > git config pipeline.helm <tools-dir>/helm
 > git config pipeline.helmfile <tools-dir>/helmfile
 > git config pipeline.trivy <tools-dir>/trivy
+> git config pipeline.yq <tools-dir>/yq
 > ```
 
 ### Script tests
-`./scripts/script-tests.sh` tests `pipeline.sh` and `stack.sh` themselves, with no cluster, Helm or Trivy. It shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `./scripts/script-tests.sh --formatter tap` lists every test. The pipeline runs them first in its Desired-state check, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+`./scripts/script-tests.sh` tests `pipeline.sh` itself, with no cluster, Helm or Trivy. It needs yq, which the off settings tests use to read their sample charts. It shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `./scripts/script-tests.sh --formatter tap` lists every test. The pipeline runs them first in its Desired-state check, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
 
-The behavioral tests (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway platform repo. Mock tools in `scripts/tests/fakes/` take the place of `kubectl`, `helmfile` and `trivy`: they record each call and pass. The mock `helmfile` fills in the charts as one third-party image, and its install passes or fails as each test sets; the mock `trivy` finds a finding or not, as each test sets. They check that a run on a test branch applies the dashboard views and then installs the charts with the admin login, scans each image with the allow list and the VEX file, moves `main` forward and deletes the test branch; that a chart that fails to install fails the run, with `main` and the test branch kept; that a finding stops the run before anything is installed; and that a run on another branch is refused. The throwaway repo's `scripts/script-tests.sh` is a mock, so a test run never starts the script tests inside itself.
-
-The stack switch tests (`scripts/tests/stack-switch.bats`) run `stack.sh` with the mock `kubectl`, which lists the stack's parts as each test sets them. They check that turning off saves each running part's pod count and scales it to zero, and parks the log collector; that turning on scales each part back to its saved count, removes the saved count and unparks the log collector; that turning on a stack that is already on changes nothing; and that a run with no admin login fails before calling the cluster.
+The behavioral tests (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway platform repo. Mock tools in `scripts/tests/fakes/` take the place of `kubectl`, `helmfile` and `trivy`: they record each call and pass. The real yq reads what the mocks print. The mock `helmfile` fills in the charts as one third-party image, fills in the off settings as sample charts that each test can set or fail, and its install passes or fails as each test sets; the mock `trivy` finds a finding or not, as each test sets. They check that a run on a test branch applies the dashboard views and then installs the charts with the admin login, scans each image with the allow list and the VEX file, moves `main` forward and deletes the test branch; that a chart that fails to install fails the run, with `main` and the test branch kept; that off settings that leave a part running, or don't fill in, fail the run before anything is installed, naming only the parts left running; that a finding stops the run before anything is installed; that a run without yq is refused before any check; and that a run on another branch is refused. The throwaway repo's `scripts/script-tests.sh` is a mock, so a test run never starts the script tests inside itself.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -188,7 +187,7 @@ To put the chart's settings back, take the fields over for the release that hold
 ```sh
 helmfile --kube-context kind-calendar-notes --selector name=<release> sync --args=--force-conflicts
 ```
-`<release>` is a release name in `helmfile.yaml`, such as `prometheus`, which includes kube-state-metrics. This installs straight into the real stack and goes around the pipeline's checks, so use it only to clear the conflict; the next pipeline run then passes as usual. Setting the field back by hand to the value the chart applies also clears the conflict. To avoid drift, change chart settings only in the settings files, through a pipeline run.
+`<release>` is a release name in `helmfile.d/20-observability.yaml.gotmpl`, such as `prometheus`, which includes kube-state-metrics. This installs straight into the real stack and goes around the pipeline's checks, so use it only to clear the conflict; the next pipeline run then passes as usual. Setting the field back by hand to the value the chart applies also clears the conflict. To avoid drift, change chart settings only in the settings files, through a pipeline run.
 
 ## Commit messages
 
@@ -215,12 +214,12 @@ git config pipeline.gitCliff <tools-dir>/git-cliff
 A run started by a hook takes `CLIFF` from that setting when it is not already set. Without either, the pipeline uses the git-cliff on the PATH.
 
 ## Observability
-What runs beside the web app to watch it, in the real stack only: the metrics collector, the log store with its collector, the image scanner and the dashboards. They are five Helm charts, listed in `helmfile.yaml`, with their settings and the dashboard views in `observability/`. The pipeline installs them (see Pipeline), and the sync agent never touches them. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
+What runs beside the web app to watch it, in the real stack only: the metrics collector, the log store with its collector, the image scanner and the dashboards. They are five Helm charts, listed in `helmfile.d/20-observability.yaml.gotmpl`, with their settings and the dashboard views in `observability/`. The pipeline installs them (see Pipeline), and the sync agent never touches them. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
 
 ### Metrics
 The metrics collector is Prometheus. It gathers numbers over time from the cluster, the sync agent and the web server. It runs in the real stack only, so the test stack stays small and fast.
 
-- `helmfile.yaml` installs the official Prometheus chart (`prometheus`), pinned to one exact chart version, which also pins the images it runs, with the settings in `observability/metrics-values.yaml`. The pipeline gives the same file to Helm for the third-party image scan. Only the Prometheus server and kube-state-metrics run: the chart's alert, push gateway and node collectors are switched off. The server's memory is capped at 512 MiB, and it keeps 3 days of numbers, at most 1.5 GB, on a 2 GiB disk in the cluster. Rebuilding the cluster loses them.
+- `helmfile.d/20-observability.yaml.gotmpl` installs the official Prometheus chart (`prometheus`), pinned to one exact chart version, which also pins the images it runs, with the settings in `observability/metrics-values.yaml`. The pipeline gives the same file to Helm for the third-party image scan. Only the Prometheus server and kube-state-metrics run: the chart's alert, push gateway and node collectors are switched off. The server's memory is capped at 512 MiB, and it keeps 3 days of numbers, at most 1.5 GB, on a 2 GiB disk in the cluster. Rebuilding the cluster loses them.
 - The cluster's basic health is memory use and restarts. Memory use comes from the chart's default scrape jobs, which read it from the cluster. Restart counts come from kube-state-metrics, which turns each pod's state in all namespaces into numbers. Its memory is capped at 128 MiB.
 - The sync agent's numbers are sync results and how long syncs take. Flux's own pods report how long each sync takes, and the chart's default scrape jobs read them. kube-state-metrics turns each Flux item into one `gotk_resource_info` number, with its ready state and revision, following Flux's monitoring guide. It covers the Kustomization, the item type the sync agent applies the web app with (`calendar-notes-prod`, in `calendar-notes-gitops`).
 - The web server's numbers are requests, errors and response times. nginx sends one structured event per request, a JSON object, over syslog to a log reader, [Fluent Bit](https://fluentbit.io), which runs as a second container in the web pod, in the real stack only. It is part of the web app, in `calendar-notes-gitops`: `prod/log-reader.yaml` holds its settings, and `prod/log-reader-patch.yaml` adds it to the pod, pinned to one exact version, with its memory capped at 64 MiB. It removes the syslog header, reads the event's fields with a JSON parser, and turns them into numbers with its `log_to_metrics` filter. It serves the numbers on port 4040, which the web service does not open. Its field names must match the `event` format in the web repo's `nginx.conf`. The log store gets the same events from the web server's console output, through the log collector (see Logs). The patch also gives the web pod the `prometheus.io/scrape` and `prometheus.io/port` annotations, so the chart's default `kubernetes-pods` scrape job collects these numbers.
@@ -228,7 +227,7 @@ The metrics collector is Prometheus. It gathers numbers over time from the clust
 
 A change to it goes through this repo's pipeline, which installs it (see Pipeline). It is never part of an app release set. A mistake in its settings that Helm can't catch shows up after the install, and is fixed with a new change, not a rollback.
 
-To update it, change the `prometheus` release's `version` in `helmfile.yaml` to a newer chart version.
+To update it, change the `prometheus` release's `version` in `helmfile.d/20-observability.yaml.gotmpl` to a newer chart version.
 
 #### Check the metrics collector
 See whether the pipeline installed it:
@@ -361,16 +360,16 @@ Reference: https://docs.fluentbit.io/manual/data-pipeline/filters/log_to_metrics
 ### Logs
 The log store is [Loki](https://grafana.com/oss/loki/), and the log collector is [Fluent Bit](https://fluentbit.io). One collector runs on each node, reads what every container in the cluster writes, and sends it to the log store: the web server, the observability stack, the sync agent and the cluster's own parts. The pipelines' output is not sent there; it stays with each run. They run in the real stack only.
 
-- `helmfile.yaml` installs the `loki` chart from the Grafana community's Helm repository, pinned to one exact chart version, which also pins its image. `observability/logs-values.yaml` holds its settings, read the same way as the metrics collector's.
+- `helmfile.d/20-observability.yaml.gotmpl` installs the `loki` chart from the Grafana community's Helm repository, pinned to one exact chart version, which also pins its image. `observability/logs-values.yaml` holds its settings, read the same way as the metrics collector's.
 - Loki runs as one process (monolithic mode), with its data on a 2 GiB disk in the cluster. Rebuilding the cluster loses the entries.
 - Log rotation: entries older than 3 days are removed, the same window as the collector's numbers. Loki has no size limit of its own, so the 2 GiB disk is the cap; at this setup's log volume, 3 days stay well under it. If the disk ever fills, Loki stops taking new entries until old ones are removed.
 - Its memory is capped at 1 GiB, with Go's own limit (`GOMEMLIMIT`) a little under it.
 - Left out to save memory and images: the gateway, the caches, the canary, the chart's test pod and the rules sidecar. Grafana talks to Loki directly.
-- `helmfile.yaml` installs the `fluent-bit` chart from Fluent Bit's Helm repository. `observability/log-collector-values.yaml` holds its settings. It uses the same Fluent Bit image as the web server's log reader in `calendar-notes-gitops`, so both share one version and one set of reviewed scan findings. Its memory is capped at 128 MiB.
+- `helmfile.d/20-observability.yaml.gotmpl` installs the `fluent-bit` chart from Fluent Bit's Helm repository. `observability/log-collector-values.yaml` holds its settings. It uses the same Fluent Bit image as the web server's log reader in `calendar-notes-gitops`, so both share one version and one set of reviewed scan findings. Its memory is capped at 128 MiB.
 - Each entry is labelled with where it came from: `namespace`, `pod` and `container`. The line itself keeps the format its program wrote, such as JSON from the sync agent or `key=value` pairs from Grafana and Prometheus; Loki reads either when searching.
 - Grafana's Loki plugin is switched on, so its known finding is on the pipeline's allow list (`.trivyignore.yaml`), not a "not affected" statement.
 
-To update the log store, change the `loki` release's `version` in `helmfile.yaml`. To update the collector, change the `fluent-bit` release's `version` in `helmfile.yaml` and the image `tag` in `observability/log-collector-values.yaml`, keeping it the same as `prod/log-reader-patch.yaml` in `calendar-notes-gitops`.
+To update the log store, change the `loki` release's `version` in `helmfile.d/20-observability.yaml.gotmpl`. To update the collector, change the `fluent-bit` release's `version` in `helmfile.d/20-observability.yaml.gotmpl` and the image `tag` in `observability/log-collector-values.yaml`, keeping it the same as `prod/log-reader-patch.yaml` in `calendar-notes-gitops`.
 
 #### Check the logs
 See whether the pipeline installed them:
@@ -407,7 +406,7 @@ Reference: https://grafana.com/docs/loki/latest/operations/storage/retention/
 ### Image scanner
 The image scanner is [Trivy Operator](https://aquasecurity.github.io/trivy-operator/). It keeps checking every image running in the cluster for known security problems: the app's, the metrics stack's, its own, the sync agent's and the cluster's system parts. It catches problems found after an image passed the pipeline's scan, without waiting for a new run. Its findings stop nothing: they are read by hand. It runs in the real stack only.
 
-- `helmfile.yaml` installs the `trivy-operator` chart from Aqua Security's Helm repository, pinned to one exact chart version, which also pins its images. The chart's own item types, such as VulnerabilityReport, are created on its first install. Helm never updates them after that, so a chart upgrade that changes them needs them applied by hand (see To update it below).
+- `helmfile.d/20-observability.yaml.gotmpl` installs the `trivy-operator` chart from Aqua Security's Helm repository, pinned to one exact chart version, which also pins its images. The chart's own item types, such as VulnerabilityReport, are created on its first install. Helm never updates them after that, so a chart upgrade that changes them needs them applied by hand (see To update it below).
 - `observability/scanner-values.yaml` holds its settings, read the same way as the metrics collector's. Only image scanning is on: its settings, access rules, secrets and compliance checks are switched off to save memory.
 - Each scan job starts on the node from the image it scans and reads its root folder (Trivy's `rootfs` mode), so no image is fetched from a registry. The web image's `localhost:5001` address only works for the node, not from inside a pod. `rootfs` mode reads compiled programs and system packages, as the pipeline's image scan does; `filesystem` mode is for source folders and skips compiled programs, so it would miss every Go library finding. Both need Trivy to run as root in the scan jobs.
 - One scan job runs at a time. A shared Trivy server keeps the list of known problems on a 2 GiB disk in the cluster, so the jobs don't each download it. Each image is scanned again after 24 hours.
@@ -417,7 +416,7 @@ The image scanner is [Trivy Operator](https://aquasecurity.github.io/trivy-opera
 - It shows every finding, including those on the pipeline's allow list and in its VEX file, because those only decide what stops a pipeline run.
 - Some ratings show as UNKNOWN in its reports although Trivy rates them, for example HIGH. Trivy Operator v0.32.0 and newer rebuild each rating from the source Trivy names for it, and when Trivy takes a rating from another vendor it names no source, so the rating is lost (upstream issues https://github.com/aquasecurity/trivy-operator/issues/3022 and https://github.com/aquasecurity/trivy-operator/issues/3147). This hits most Go library and Alpine package findings. The findings themselves, with their IDs and versions, are all there. Read UNKNOWN as "check its rating with the pipeline's scan or `trivy image`" until a fixed release is out.
 
-To update it, change the `trivy-operator` release's `version` in `helmfile.yaml` to a newer chart version. If the new chart's release notes change its item types, apply them from the chart's `crds/` folder first, with the admin login:
+To update it, change the `trivy-operator` release's `version` in `helmfile.d/20-observability.yaml.gotmpl` to a newer chart version. If the new chart's release notes change its item types, apply them from the chart's `crds/` folder first, with the admin login:
 ```sh
 helm pull aquasecurity/trivy-operator --version <version> --untar --untardir <scratch-dir>
 kubectl --context kind-calendar-notes apply --server-side -f <scratch-dir>/trivy-operator/crds/
@@ -448,7 +447,7 @@ Reference: https://aquasecurity.github.io/trivy-operator/latest/
 ### Dashboards
 The dashboards are [Grafana](https://grafana.com/oss/grafana/). They show the metrics collector's numbers at `localhost:8082`, which only the local machine can reach. They run in the real stack only.
 
-- `helmfile.yaml` installs the `grafana` chart from the Grafana community's Helm repository, pinned to one exact chart version, which also pins its image.
+- `helmfile.d/20-observability.yaml.gotmpl` installs the `grafana` chart from the Grafana community's Helm repository, pinned to one exact chart version, which also pins its image.
 - `observability/dashboards-values.yaml` holds its settings, read the same way as the metrics collector's. The pipeline gives the same file to Helm for the third-party image scan.
 - No login: visitors see the dashboards as viewers (Grafana's Viewer role), who can't change anything. `auth.anonymous.org_role` sets that role.
 - Its data sources are the metrics collector and the log store, read through the `prometheus-server` and `loki` services inside the cluster. It is set in the settings file, not in the browser. Each has a fixed uid, `prometheus` and `loki`, which the views use.
@@ -464,7 +463,7 @@ The dashboards are [Grafana](https://grafana.com/oss/grafana/). They show the me
 - It doesn't check for updates or send usage reports, because the stack works offline.
 - Its memory is capped at 512 MiB, Grafana's own minimum. With less, it starts too slowly to pass its liveness check, and the cluster keeps restarting it.
 
-To update it, change the `grafana` release's `version` in `helmfile.yaml` to a newer chart version.
+To update it, change the `grafana` release's `version` in `helmfile.d/20-observability.yaml.gotmpl` to a newer chart version.
 
 #### Check the dashboards
 See whether the pipeline installed it:
@@ -494,20 +493,21 @@ kubectl -n calendar-notes rollout status deployment grafana
 Reference: https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/grafana/#anonymous-authentication
 
 ### Turning the stack off and on
-The observability stack takes about half the cluster's memory. When it isn't needed, `stack.sh` turns it off, and later back on, with the same admin login as the pipeline:
+The observability stack takes about half the cluster's memory. When it isn't needed, Helmfile turns it off with its off settings, and later back on with its usual ones, with the same admin login as the pipeline. Both commands run only the observability stack's file, from the root of this repo on `main`:
 ```sh
-PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/stack.sh off
-PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/stack.sh on
+KUBECONFIG=<admin-kubeconfig> helmfile --file helmfile.d/20-observability.yaml.gotmpl --environment off sync
+KUBECONFIG=<admin-kubeconfig> helmfile --file helmfile.d/20-observability.yaml.gotmpl sync
 ```
-With a kubectl that is not on the PATH, add `KUBECTL=<tools-dir>/kubectl` in front.
+With a Helm that is not on the PATH, add `--helm-binary <tools-dir>/helm` after `helmfile`. With no internet, add `--skip-deps` after `sync`, so Helm uses the charts it fetched before.
 
-- Off scales the metrics collector (with kube-state-metrics), the image scanner (with its scan server), the dashboards and the log store to zero pods. Each part's pod count is saved on it first, in the `calendar-notes/replicas` note. The log collector runs one pod per node, so it gets a node rule that no node matches (`calendar-notes/stack: off`), and its pod goes away.
-- On scales each part back to its saved pod count, removes the note, and removes the log collector's node rule. Turning on a stack that is already on changes nothing.
+- Off adds each chart's off settings from `observability/off/`: the metrics collector (with kube-state-metrics), the image scanner (with its scan server) and the dashboards go to zero pods. The log store's chart ignores a pod count of zero, and the log collector runs one pod per node, so both get a node rule that no node matches (`calendar-notes/stack: off`). The log store's pod then waits as Pending, using no memory, and the log collector's pod goes away. Off takes a few seconds.
+- On installs the usual settings again, and waits until every pod is up, about a minute.
 - Nothing is uninstalled, so the stored numbers and logs stay on their disks and show again once the stack is back. The web app and its own log reader, in `calendar-notes-gitops`, keep running.
 - While the stack is off, there are no dashboards at `localhost:8082`, no new numbers or logs are collected, and no new images are scanned. What happened while it was off is not recorded.
-- Turn the stack on before a pipeline run. While the stack is off, kubectl owns each part's pod count and the log collector's node rule, with values that differ from the charts', so the run stops on a conflict when it installs the charts (see Troubleshooting: Pipeline failure due to config drift).
+- A pipeline run installs the usual settings, so it turns the stack back on. Run the off command again afterwards to keep it off.
+- A chart upgrade can quietly stop an off setting from working, as Helm ignores a setting name a chart doesn't know. The pipeline catches it: it fills in the charts with the off settings, and fails the run, naming each part, unless every part comes out at zero pods or with the node rule. Fix that chart's file in `observability/off/`.
 
-To check, list the stack's pods. Off leaves none, apart from the web app's own:
+To check, list the stack's pods. Off leaves only the web app's own, and the log store's Pending pod:
 ```sh
 kubectl -n calendar-notes get pods
 ```

@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
 
-# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the pipeline calls them instead of the real kubectl, helmfile and trivy. Each call is written to a log file. The change ends with the test.
+# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the pipeline calls them instead of the real kubectl, helmfile and trivy. Each call is written to a log file. The change ends with the test. yq is not mocked: the off check's tests read real filled-in charts with it, so YQ, when set, still names it.
 use_fakes() {
   # A pipeline that runs these tests passes on its own settings, which name the real tools, so they are cleared here.
   unset CLIFF HELM HELMFILE KUBECTL TRIVY
@@ -22,19 +22,19 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, a mock scripts/script-tests.sh and a small helmfile.yaml, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to.
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to.
 # Use it as: make_platform_repo "<folder>"
 make_platform_repo() {
   local dir=$1 source="$BATS_TEST_DIRNAME/../.."
   git init --quiet --initial-branch=main "$dir"
-  mkdir "$dir/scripts" "$dir/observability"
+  mkdir "$dir/scripts" "$dir/observability" "$dir/helmfile.d"
   cp "$source/scripts/pipeline.sh" "$dir/scripts/"
   printf '#!/usr/bin/env bash\necho "script-tests.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/script-tests.sh"
   chmod +x "$dir/scripts/script-tests.sh"
   printf '#!/usr/bin/env bash\necho "commit-message.sh $*" >> "$FAKE_LOG"\n' > "$dir/scripts/commit-message.sh"
   chmod +x "$dir/scripts/commit-message.sh"
   printf '# Changelog\n' > "$dir/CHANGELOG.md"
-  printf 'releases: []\n' > "$dir/helmfile.yaml"
+  printf 'releases: []\n' > "$dir/helmfile.d/20-observability.yaml.gotmpl"
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
 
@@ -54,7 +54,7 @@ set_up_repo() {
 set_test_branch() {
   local name=$1
   git -C "$PLATFORM" switch --quiet -c "test/$name" main
-  echo "# $name" >> "$PLATFORM/helmfile.yaml"
+  echo "# $name" >> "$PLATFORM/helmfile.d/20-observability.yaml.gotmpl"
   git -C "$PLATFORM" commit --quiet --all --message "Change $name"
 }
 
@@ -72,9 +72,16 @@ stub_install_result() {
   export FAKE_INSTALL_RESULT="$code"
 }
 
-# stub_stack_parts: sets the stack's parts that the mock kubectl lists, each as "<kind>/<name> <field>", where the field is what the script asks for: the pod count when turning off, or the saved count when turning on. A part with no saved count is given with no field.
-# Use it as: stub_stack_parts "<kind>/<name> <field>" ...
-stub_stack_parts() {
-  local parts=("$@")
-  export FAKE_STACK_PARTS="$(printf '%s\n' "${parts[@]}")"
+# stub_off_charts: sets the filled-in charts that the mock helmfile prints for the off settings, as YAML documents.
+# Use it as: stub_off_charts "<documents>"
+stub_off_charts() {
+  local charts=$1
+  export FAKE_OFF_CHARTS="$charts"
+}
+
+# stub_off_result: sets the exit code of the mock helmfile when it fills in the off settings: 0 when they fill in, 1 when an off file is broken.
+# Use it as: stub_off_result <code>
+stub_off_result() {
+  local code=$1
+  export FAKE_OFF_RESULT="$code"
 }

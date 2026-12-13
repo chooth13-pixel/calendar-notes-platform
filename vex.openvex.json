@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:calendar-notes-platform:vex:third-party-images",
   "author": "calendar-notes-platform maintainers",
-  "timestamp": "2026-12-02T18:00:00Z",
-  "version": 5,
+  "timestamp": "2026-12-10T12:00:00Z",
+  "version": 6,
   "statements": [
     {
       "vulnerability": {
@@ -491,6 +491,24 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "OpenSSL memory leak in QUIC stream handling. The Trivy Operator image runs only its trivy-operator program, a Go program that uses Go's own TLS, not OpenSSL, and makes no QUIC connections. Fixed in OpenSSL 3.5.9-r2, not yet in a Trivy Operator release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-136270"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u5"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "glibc uses the OUTPUT_CHARSET environment variable without sanitizing it. In the log reader and log collector containers, every environment variable comes from this project's own manifests and chart values, and Fluent Bit takes no input that can change its environment, so an attacker can't set it. Fixed in Debian's 2.41-12+deb13u6, not yet in a Fluent Bit image."
     }
   ]
 }

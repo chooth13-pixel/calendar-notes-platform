@@ -1,4 +1,4 @@
-# The Fluent Bit chart's settings. helmfile.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
+# The Fluent Bit chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 # The same Fluent Bit image as the web server's log reader (prod/log-reader-patch.yaml in calendar-notes-gitops), so both share one version and one set of reviewed scan findings. The chart's own default is older.
 image:
   repository: fluent/fluent-bit
