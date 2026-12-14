@@ -3,7 +3,9 @@
 providers:
   kubernetesGateway:
     enabled: true
-# Node port 30081 is mapped to localhost:8081 by the cluster that calendar-notes-infra builds. Only https is opened to the outside: the plain http port stays inside the cluster.
+# Each stack has its own https entrance, on a node port that the cluster calendar-notes-infra builds maps to a localhost address: websecure-live, node port 30080, is localhost:8080, the real app, and websecure-test, node port 30081, is localhost:8081, the test stack. Only https is opened to the outside: the plain http port stays inside the cluster.
+# The real app's address must never change: browser data is tied to it.
+# The chart's own https entrance, websecure, is turned off, so each entrance is named after its stack.
 service:
   spec:
     type: NodePort
@@ -12,18 +14,46 @@ ports:
     expose:
       default: false
   websecure:
+    enabled: false
+  websecure-live:
+    port: 8443
+    exposedPort: 8443
+    protocol: TCP
+    expose:
+      default: true
+    nodePort: 30080
+  websecure-test:
+    port: 8444
+    exposedPort: 8444
+    protocol: TCP
+    expose:
+      default: true
     nodePort: 30081
 # Chart 43.2.0 ships Traefik v3.8.1, whose Alpine 3.24 base has high findings in busybox and OpenSSL that v3.8.2, on Alpine 3.25, fixes. Remove this once a chart ships v3.8.2 or newer.
 image:
   tag: v3.8.2
-# The shared Gateway, traefik-gateway. Its https listener serves the hand-made certificate in the calendar-notes-tls secret, which never goes into a repo (see README.md, Proxy), and takes routes from every namespace, as each stack has its own.
+# The shared Gateway, traefik-gateway. Its https listeners serve the hand-made certificate in the calendar-notes-tls secret, which never goes into a repo (see README.md, Proxy). Each listener takes routes only from its own stack's namespace, so a route can never land on another stack's address.
 gateway:
   listeners:
-    websecure:
+    websecure-live:
       port: 8443
       protocol: HTTPS
       mode: Terminate
       certificateRefs:
         - name: calendar-notes-tls
       namespacePolicy:
-        from: All
+        from: Selector
+        selector:
+          matchLabels:
+            kubernetes.io/metadata.name: calendar-notes
+    websecure-test:
+      port: 8444
+      protocol: HTTPS
+      mode: Terminate
+      certificateRefs:
+        - name: calendar-notes-tls
+      namespacePolicy:
+        from: Selector
+        selector:
+          matchLabels:
+            kubernetes.io/metadata.name: calendar-notes-test

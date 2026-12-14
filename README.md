@@ -225,8 +225,10 @@ A run started by a hook takes `CLIFF` from that setting when it is not already s
 
 Traefik sits in front of the web app and handles https for every stack. It is installed by this repo's pipeline, like the observability stack, but from its own file, `helmfile.d/10-proxy.yaml`, in its own `traefik` namespace, so switching the observability stack off leaves it running.
 
-- **Routes:** Traefik reads routes written with Gateway API. This repo installs the Gateway API definitions and one shared Gateway, `traefik-gateway`, and `calendar-notes-gitops` gives each stack its own route to it. The Gateway takes routes from every namespace.
-- **Address:** https on node port 30081, which the cluster that `calendar-notes-infra` builds maps to `localhost:8081`. Plain http stays inside the cluster.
+- **Routes:** Traefik reads routes written with Gateway API. This repo installs the Gateway API definitions and one shared Gateway, `traefik-gateway`, and `calendar-notes-gitops` gives each stack its own route to it. Each stack has its own https listener on the Gateway, which takes routes only from that stack's namespace: `websecure-live` from `calendar-notes`, and `websecure-test` from `calendar-notes-test`.
+- **Addresses:** the real app on node port 30080 (`websecure-live`) and the test stack on node port 30081 (`websecure-test`), which the cluster that `calendar-notes-infra` builds maps to `https://localhost:8080` and `https://localhost:8081`. Plain http stays inside the cluster. The real app's address must never change: browser data is tied to it.
+
+> **Note: moving from the plain http address.** Older setups served the real app at `http://localhost:8080`, from node port 30080 on the web service itself. A run here can take that port only after `calendar-notes-gitops` has promoted the release set that frees it, so follow the move in its README, which also carries the app's events across.
 - **Certificate:** one self-signed certificate covers `localhost` and the pipelines' test address, `calendar-notes-control-plane`, for one year. It is trusted by hand on the local machine, and stored in the cluster as the `calendar-notes-tls` secret in the `traefik` namespace, before the first run and again after each cluster rebuild. Its private key never goes into a repo.
 
 Without the secret, the Gateway has no certificate and serves nothing.
@@ -287,7 +289,7 @@ kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes create nam
 kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes -n traefik create secret tls calendar-notes-tls --cert <cert-dir>/calendar-notes.crt --key <cert-dir>/calendar-notes.key --dry-run=client -o yaml | kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes apply -f -
 ```
 
-Once a run has installed Traefik, the Gateway picks the secret up within seconds, and a replaced secret too. To check, `PROGRAMMED` should say `True`, and `https://localhost:8081` should open with no certificate warning:
+Once a run has installed Traefik, the Gateway picks the secret up within seconds, and a replaced secret too. To check, `PROGRAMMED` should say `True`, and `https://localhost:8080` and `https://localhost:8081` should open with no certificate warning:
 
 ```sh
 kubectl --kubeconfig <admin-kubeconfig> --context kind-calendar-notes -n traefik get gateway traefik-gateway
@@ -422,7 +424,7 @@ A line that is not a valid event is dropped, so if requests stop showing up whil
 
 The health check's requests are left out by nginx, so with no visitors the counts stay still.
 
-`localhost:8080/metrics` shows the app's own page, not these numbers: the web service only opens port 80.
+`https://localhost:8080/metrics` shows the app's own page, not these numbers: the web service only opens port 80.
 
 With the collector open as in "Check the metrics collector", go to Status, then Target health. Under `kubernetes-pods`, the web pod's port 4040 should show `UP`. Then go to Query and run these.
 
@@ -443,7 +445,7 @@ histogram_quantile(0.95, sum by (le) (rate(nginx_http_response_time_seconds_buck
 
 A made-up page address gets the app, not an error, so a page reload always works. To see an error counted, ask for a missing built file, which gets a `404`:
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/assets/missing.js
+curl -s --cacert <cert-dir>/calendar-notes.crt -o /dev/null -w '%{http_code}\n' https://localhost:8080/assets/missing.js
 ```
 
 Within a minute, `nginx_http_requests_total{status="404"}` goes up by one.
