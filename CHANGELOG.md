@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-14 (4afa82a)
+
+### Added
+
+- Route the live port through Traefik
+
 ## 2026-12-14 (e246385)
 
 ### Other
