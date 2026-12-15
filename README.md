@@ -28,7 +28,7 @@ What the web app runs is in `calendar-notes-gitops`, and how the cluster is buil
 
 ## Build-time choices
 - Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services: `10-proxy.yaml`, the proxy, and `20-observability.yaml.gotmpl`, the observability stack. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
-- Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, [Trivy](https://trivy.dev) for the third-party image scan, and [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check.
+- Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, [Trivy](https://trivy.dev) for the third-party image scan, and [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check and the image list.
 - Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes. The proxy has its own `traefik` namespace, made by hand with its certificate before the first run; Helm makes it only if it is missing.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.

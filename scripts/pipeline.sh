@@ -199,11 +199,11 @@ check_off() {
 ## Third-party image scan
 
 # list_images: writes every image the charts run to the images file, once each, then shows them. It fails when the charts do not fill in, or when no image is found, because the stack always runs some.
-# The sed keeps only "image:" lines, and drops the dash, the quotes and the spaces around the name.
+# yq prints the value of every "image" key. Only text values count, because a chart setting can name an image with nested fields instead.
 list_images() {
   local images
   images=$(render_charts) || return 1
-  sed -nE 's/^[[:space:]-]*image:[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' <<< "$images" | sort -u > "$images_file"
+  "$yq" eval --no-doc '.. | select(tag == "!!map" and has("image")) | .image | select(tag == "!!str")' - <<< "$images" | sort -u > "$images_file"
   [ -s "$images_file" ] || { echo "No images found in the charts."; return 1; }
   cat "$images_file"
 }
