@@ -6,16 +6,17 @@ prometheus-pushgateway:
   enabled: false
 prometheus-node-exporter:
   enabled: false
-# kube-state-metrics turns each pod's state into numbers, such as its restart count and why it last stopped. It reports on all namespaces, and on the sync agent's items, and the server reads it with the chart's default scrape jobs. Memory use needs no helper, because the default scrape jobs already read it from the cluster.
+# kube-state-metrics turns each pod's state into numbers, such as its restart count and why it last stopped. It reports on all namespaces, and on the sync agent's items, and the server reads it with the chart's default scrape jobs.
+# Reason: memory use needs no helper, because the default scrape jobs already read it from the cluster.
 kube-state-metrics:
   enabled: true
-  # A fresh pod already uses about 59 MB, so a 64Mi cap left it too little room: its health checks timed out and it restarted again and again.
+  # Reason: a fresh pod already uses about 59 MB, so a 64Mi cap left it too little room: its health checks timed out and it restarted again and again.
   resources:
     requests:
       memory: 64Mi
     limits:
       memory: 128Mi
-  # Read access to the sync agent's items, so kube-state-metrics can report on them.
+  # Reason: kube-state-metrics needs read access to the sync agent's items to report on them.
   rbac:
     extraRules:
       - apiGroups:
@@ -56,7 +57,7 @@ server:
   retentionSize: 1500MB
   persistentVolume:
     size: 2Gi
-  # A memory cap keeps the local machine responsive.
+  # Reason: a memory cap keeps the local machine responsive.
   resources:
     requests:
       memory: 256Mi

@@ -19,7 +19,7 @@ set -uo pipefail
 # The git-cliff to use, which writes the changelog. CLIFF can name another one, such as a copy that is not on the PATH.
 readonly cliff="${CLIFF:-git-cliff}"
 
-# Move to the repo folder, one up from the folder this script lives in, so it works from any folder.
+# Reason: moving to the repo folder, one up from the folder this script lives in, makes it work from any folder.
 cd "$(dirname "$0")/.."
 
 readonly run_start=$SECONDS
@@ -37,20 +37,24 @@ readonly observability_file="helmfile.d/20-observability.yaml.gotmpl"
 # The node label that parks a pod: no node has it, so a part that carries it runs no pod.
 readonly park_label="calendar-notes/stack"
 
-# The real cluster's admin login, as kind names it. The charts make cluster-wide items, such as the image scanner's own item types, so a narrower login would not do.
+# The real cluster's admin login, as kind names it.
+# Reason: the charts make cluster-wide items, such as the image scanner's own item types, so a narrower login would not do.
 readonly context="kind-calendar-notes"
 
-# The Gateway API definitions the proxy needs, pinned to the version the Traefik chart in helmfile.d/10-proxy.yaml asks for. That chart no longer ships them, so the pipeline applies them before the charts. Raise this version when a Traefik chart upgrade asks for a newer one.
+# The Gateway API definitions the proxy needs, pinned to the version the Traefik chart in helmfile.d/10-proxy.yaml asks for. Raise this version when a Traefik chart upgrade asks for a newer one.
+# Reason: that chart no longer ships them, so the pipeline applies them before the charts.
 readonly gateway_api_definitions="https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
 
 # The allow list of reviewed findings whose risky code runs here, and the "not affected" statements for findings whose risky code never runs here.
 readonly allow_list=".trivyignore.yaml"
 readonly vex_file="vex.openvex.json"
 
-# The lock that keeps this repo's runs one at a time. It lives in the system's temp folder, outside the repo, apart from calendar-notes-gitops's lock, because the two pipelines touch different parts of the cluster.
+# The lock that keeps this repo's runs one at a time. It lives in the system's temp folder, outside the repo.
+# Reason: it is apart from calendar-notes-gitops's lock, because the two pipelines touch different parts of the cluster.
 readonly lock_dir="${TMPDIR:-/tmp}/calendar-notes-platform.lock"
 
-# images_file lists the third-party images that the image scan checks, one per line. It is in the lock, so it lasts only as long as the run.
+# images_file lists the third-party images that the image scan checks, one per line.
+# Reason: it is in the lock, so it lasts only as long as the run.
 readonly images_file="$lock_dir/third-party-images"
 
 # The branch this run checks. Only a test branch can run, and only a test branch moves main.
@@ -105,7 +109,7 @@ check_test_branch() {
 }
 
 # check_committed: fails when any file is uncommitted or untracked, and names those files.
-# The stages install the files on disk, but main moves to the commit, so the two must match.
+# Reason: the stages install the files on disk, but main moves to the commit, so the two must match.
 check_committed() {
   local changes
   changes=$(git status --porcelain)
@@ -133,7 +137,7 @@ clear_stale_lock() {
 }
 
 # claim_lock: makes the lock and records this run's process number in it.
-# "mkdir" fails when the folder exists, so only one run can make it. A run that finds it taken fails at once.
+# Reason: "mkdir" fails when the folder exists, so only one run can make it. A run that finds it taken fails at once.
 # Use it as: claim_lock "<lock folder>"
 claim_lock() {
   local lock=$1
@@ -172,8 +176,8 @@ render_off() {
 }
 
 # still_on: reads filled-in charts and prints each part that would still run a pod, one per line, as "<kind>/<name>".
-# "eval" reads one object at a time: "eval-all" would read them all together, and joining their fields with "+" would mix one object's kind with another's name.
-# Helm ignores a setting a chart doesn't know, and a chart can ignore one it knows, so a chart upgrade can quietly leave a part on; only the filled-in charts show it. A part without replicas runs one pod.
+# Reason: "eval" reads one object at a time, while "eval-all" would read them all together, and joining their fields with "+" would mix one object's kind with another's name.
+# Reason: Helm ignores a setting a chart doesn't know, and a chart can ignore one it knows, so a chart upgrade can quietly leave a part on; only the filled-in charts show it. A part without replicas runs one pod.
 # Use it as: render_off | still_on
 still_on() {
   "$yq" eval --no-doc "
@@ -199,7 +203,8 @@ check_off() {
 ## Third-party image scan
 
 # list_images: writes every image the charts run to the images file, once each, then shows them. It fails when the charts do not fill in, or when no image is found, because the stack always runs some.
-# yq prints the value of every "image" key. Only text values count, because a chart setting can name an image with nested fields instead.
+# yq prints the value of every "image" key.
+# Reason: only text values count, because a chart setting can name an image with nested fields instead.
 list_images() {
   local images
   images=$(render_charts) || return 1
@@ -209,7 +214,7 @@ list_images() {
 }
 
 # check_findings: scans every image for high and critical findings, skipping those on the allow list and those stated not affected, and fails when any image has one left.
-# Every image is scanned before it fails, so one run shows all the findings.
+# Reason: every image is scanned before it fails, so one run shows all the findings.
 check_findings() {
   local image result=0
   while read -r image; do
@@ -276,14 +281,14 @@ add_changelog() {
 }
 
 # move_main: moves main forward to the current commit.
-# "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
+# Reason: "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
 move_main() {
   git fetch --quiet . HEAD:main || return 1
   echo "main is now at $(git rev-parse --short HEAD)."
 }
 
 # drop_test_branch: switches this folder to main, which now holds the same commit, so no file changes, then deletes the test branch that passed.
-# "git branch -d" deletes only a branch that main already holds, and refuses anything else.
+# Reason: "git branch -d" deletes only a branch that main already holds, and refuses anything else.
 # Use it as: drop_test_branch "<branch>"
 drop_test_branch() {
   local name=$1
@@ -365,7 +370,7 @@ main_forward() {
 ######################
 
 trap 'say_failed "$?"; clean_up' EXIT
-# "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits with an error, such as Trivy, would let the run carry on, as in the scan loop, which goes on to the next image. clean_up still runs, because the run ends through EXIT.
+# Reason: "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits with an error, such as Trivy, would let the run carry on, as in the scan loop, which goes on to the next image. clean_up still runs, because the run ends through EXIT.
 trap 'exit 130' INT
 
 run_stage "Branch check" branch_check

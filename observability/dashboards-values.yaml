@@ -3,13 +3,14 @@
 service:
   type: NodePort
   nodePort: 30082
-# No disk: the data sources and the dashboard views come only from the repo's files, so a restart brings them all back. Changes made in the browser are lost on restart. The numbers themselves stay with the metrics collector.
+# Changes made in the browser are lost on restart. The numbers themselves stay with the metrics collector.
+# Reason: the data sources and the dashboard views come only from the repo's files, so a restart brings them all back, and no disk is needed.
 persistence:
   enabled: false
-# The chart's own test pod only runs with "helm test", which the pipeline never runs, so its image is left out.
+# Reason: the chart's own test pod only runs with "helm test", which the pipeline never runs, so its image is left out.
 testFramework:
   enabled: false
-# A memory cap keeps the local machine responsive. Grafana's own minimum is 512 MB: under 256 MiB it started too slowly to pass its liveness check.
+# Reason: a memory cap keeps the local machine responsive. Grafana's own minimum is 512 MB: under 256 MiB it started too slowly to pass its liveness check.
 resources:
   requests:
     memory: 256Mi
@@ -20,14 +21,15 @@ grafana.ini:
   auth.anonymous:
     enabled: true
     org_role: Viewer
-  # Grafana's bundled data source plugins that aren't used here are never loaded (Loki is used, so it isn't listed), so their code never runs. Their known security findings are "not affected" statements in vex.openvex.json; enabling a plugin here means removing its statements there, so the pipeline's scan checks it again.
+  # Reason: Grafana's bundled data source plugins that aren't used here are never loaded (Loki is used, so it isn't listed), so their code never runs. Their known security findings are "not affected" statements in vex.openvex.json; enabling a plugin here means removing its statements there, so the pipeline's scan checks it again.
   plugins:
     disable_plugins: grafana-postgresql-datasource,grafana-pyroscope-datasource,jaeger,mssql,mysql,opentsdb,tempo
-  # The stack works offline, so Grafana doesn't call home for updates or usage reports.
+  # Reason: the stack works offline, so Grafana doesn't call home for updates or usage reports.
   analytics:
     check_for_updates: false
     reporting_enabled: false
-# The metrics collector and the log store, read through their services inside the cluster. Each has a fixed uid, which the dashboard views use to name their data source.
+# The metrics collector and the log store, read through their services inside the cluster.
+# Reason: each has a fixed uid, which the dashboard views use to name their data source.
 datasources:
   datasources.yaml:
     apiVersion: 1

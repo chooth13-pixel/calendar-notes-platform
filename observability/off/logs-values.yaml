@@ -1,4 +1,5 @@
-# Off: the Loki chart always runs one pod when its data is on a plain disk, and ignores replicas: 0, so its pod gets a node rule that no node matches instead. The pod waits as Pending, using no memory, and its disk stays.
+# Off: a node rule that no node matches, so the pod waits as Pending, using no memory, and its disk stays.
+# Reason: the Loki chart always runs one pod when its data is on a plain disk, and ignores replicas: 0.
 singleBinary:
   nodeSelector:
     calendar-notes/stack: "off"

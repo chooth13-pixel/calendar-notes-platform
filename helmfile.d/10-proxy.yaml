@@ -7,15 +7,15 @@ repositories:
     url: https://traefik.github.io/charts
 
 helmDefaults:
-  # Named here, so a sync by hand can't reach another cluster on the same machine.
+  # Reason: named here, so a sync by hand can't reach another cluster on the same machine.
   kubeContext: kind-calendar-notes
-  # A chart counts as installed only once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the proxy stays as it was before the change.
+  # Reason: a chart counts as installed only once its pods are up, and one that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the proxy stays as it was before the change.
   wait: true
   timeout: 300
   atomic: true
 
 releases:
-  # Its own namespace also holds the hand-made certificate secret (see README.md, Proxy), so the Gateway reads it with no cross-namespace grant. Helm makes the namespace only if it is missing.
+  # Reason: its own namespace also holds the hand-made certificate secret (see README.md, Proxy), so the Gateway reads it with no cross-namespace grant. Helm makes the namespace only if it is missing.
   - name: traefik
     namespace: traefik
     createNamespace: true

@@ -18,13 +18,13 @@ repositories:
     url: https://fluent.github.io/helm-charts
 
 helmDefaults:
-  # Named here, so a sync by hand can't reach another cluster on the same machine.
+  # Reason: named here, so a sync by hand can't reach another cluster on the same machine.
   kubeContext: kind-calendar-notes
-  # A chart counts as installed only once its pods are up. One that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the stack stays as it was before the change.
+  # Reason: a chart counts as installed only once its pods are up, and one that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the stack stays as it was before the change.
   wait: true
   timeout: 300
   atomic: true
-  # The namespace belongs to the web app's desired state in calendar-notes-gitops, so Helm never makes or removes it.
+  # Reason: the namespace belongs to the web app's desired state in calendar-notes-gitops, so Helm never makes or removes it.
   createNamespace: false
 
 releases:
@@ -67,7 +67,7 @@ releases:
       - ../observability/logs-values.yaml
 {{- if eq .Environment.Name "off" }}
       - ../observability/off/logs-values.yaml
-    # Off, Loki's pod is parked and never becomes ready, so Helm must not wait for it, or roll it back for not being ready.
+    # Reason: off, Loki's pod is parked and never becomes ready, so Helm must not wait for it, or roll it back for not being ready.
     wait: false
     atomic: false
 {{- end }}
