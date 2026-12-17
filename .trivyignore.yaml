@@ -1,7 +1,7 @@
 # The allow list of the third-party image scan of the observability stack's images: high or critical findings whose risky code does run here, reviewed and accepted for now because no fixed image exists yet. Trivy skips each one until its end date, after which it stops the run again.
 # Findings whose risky code never runs here are not listed here: they are "not affected" statements in vex.openvex.json, which have no end date and stop matching when the package version changes.
 # Each entry names the finding's ID, why it is accepted, where it was found, and the date its skip ends. For a program's own libraries, that is the file in the image (paths); for a system package, it is the package and its exact version (purls). The same ID elsewhere still stops the run.
-# Reviewed on 2026-11-25, 2026-11-26 and 2026-11-27.
+# Reviewed on 2026-11-25, 2026-11-26, 2026-11-27 and 2026-12-17.
 vulnerabilities:
   - id: CVE-2026-78669
     statement: HTTP/2 SETTINGS frame overload. Only something inside the cluster can reach kube-state-metrics' numbers page. Fixed in x/net 0.60.0 and Go 1.26.9, not yet in a released image.
@@ -23,3 +23,137 @@ vulnerabilities:
     paths:
       - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
     expired_at: 2026-12-27
+  - id: CVE-2026-97044
+    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    paths:
+      - usr/share/grafana/bin/grafana
+      - usr/bin/loki
+      - usr/local/bin/traefik
+      - usr/local/bin/trivy-operator
+      - bin/prometheus-config-reloader
+      - kube-state-metrics
+      - bin/prometheus
+      - bin/promtool
+      - usr/local/bin/trivy
+      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+    expired_at: 2026-12-31
+  - id: CVE-2026-97047
+    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    paths:
+      - usr/share/grafana/bin/grafana
+      - usr/bin/loki
+      - usr/local/bin/traefik
+      - usr/local/bin/trivy-operator
+      - bin/prometheus-config-reloader
+      - kube-state-metrics
+      - bin/prometheus
+      - bin/promtool
+      - usr/local/bin/trivy
+      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+    expired_at: 2026-12-31
+  - id: CVE-2026-97048
+    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    paths:
+      - usr/share/grafana/bin/grafana
+      - usr/bin/loki
+      - usr/local/bin/trivy-operator
+      - bin/prometheus-config-reloader
+      - kube-state-metrics
+      - bin/prometheus
+      - bin/promtool
+      - usr/local/bin/trivy
+      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+    expired_at: 2026-12-31
+  - id: CVE-2026-97049
+    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    paths:
+      - usr/share/grafana/bin/grafana
+      - usr/bin/loki
+      - usr/local/bin/trivy-operator
+      - bin/prometheus-config-reloader
+      - kube-state-metrics
+      - bin/prometheus
+      - bin/promtool
+      - usr/local/bin/trivy
+      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+    expired_at: 2026-12-31
+  - id: CVE-2026-97050
+    statement: CPU and memory overload from malicious JSON, which makes decoding build a large number of error values. These programs read JSON only from this project's own services, the cluster's own API and the local machine's users. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.27.5, not yet in a released image.
+    paths:
+      - usr/share/grafana/bin/grafana
+      - usr/local/bin/trivy-operator
+      - bin/prometheus
+      - bin/promtool
+      - usr/local/bin/trivy
+      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
+      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
+    expired_at: 2026-12-31
