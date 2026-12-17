@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-17 (3dcafaf)
+
+### Other
+
+- Finish the reason comments (docs)
+
 ## 2026-12-16 (fc8d06e)
 
 ### Other
