@@ -192,6 +192,29 @@ metadata:
   assert_failure
 }
 
+# Feature: Scan exceptions check
+
+# GIVEN a test branch whose allow list was changed by hand
+# WHEN the pipeline runs
+# THEN the run fails, saying how to write the exception files from the decisions file
+# AND nothing is installed
+@test "given a test branch whose allow list was changed by hand, when the pipeline runs, then the run fails, saying how to write the exception files from the decisions file, and nothing is installed" {
+  # Arrange
+  set_test_branch grafana-14.7.0
+  change_allow_list
+  stub_scan_result 0
+  stub_install_result 0
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial "Run ./scripts/exceptions.sh, and commit the files it writes."
+  run grep --extended-regexp "^(kubectl .* apply|helmfile .* sync)" "$FAKE_LOG"
+  assert_failure
+}
+
 # Feature: Third-party image scan
 
 # GIVEN a test branch with a chart change

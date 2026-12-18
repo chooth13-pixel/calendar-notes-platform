@@ -5,7 +5,7 @@ Every test in this repo follows these conventions. Today that means the script t
 ## Layout
 
 - `scripts/` holds the pipeline, `pipeline.sh`, and the test runner, `script-tests.sh`.
-- `scripts/tests/` holds the script tests: the test file (`pipeline-run.bats`), its shared setup (`helpers.bash`), the mock tools (`fakes/`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
+- `scripts/tests/` holds the script tests: one test file per script (such as `pipeline-run.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
 
 ## Conventions
 

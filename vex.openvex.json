@@ -2,365 +2,10 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:calendar-notes-platform:vex:third-party-images",
   "author": "calendar-notes-platform maintainers",
-  "timestamp": "2026-12-10T12:00:00Z",
-  "version": 6,
+  "tooling": "scripts/exceptions.sh",
+  "timestamp": "2026-12-18T00:00:00Z",
+  "version": 1,
   "statements": [
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78661"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.57.0"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.61.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/net/html crash from crafted HTML. kube-state-metrics, prometheus and promtool parse no HTML from outside the cluster."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-56854"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/crypto@v0.54.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/crypto/ssh login bypass. kube-state-metrics runs no SSH server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-56851"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/text@v0.40.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/text crash in the Nickname profile, which kube-state-metrics does not use."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-84304"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC DATA frame overload. kube-state-metrics runs no gRPC server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-84445"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC malformed request overload. kube-state-metrics runs no gRPC server."
-    },
-    {
-      "vulnerability": {
-        "name": "GHSA-hrxh-6v49-42gf"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC xDS access rules. kube-state-metrics does not use xDS."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78667"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "net/http overload from crafted Range headers on served files. kube-state-metrics serves no files in ranges."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-97031"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "crypto/tls overload through ECH extensions. kube-state-metrics does not use ECH."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-12064"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "curl skips the SSH host check only when the curl tool runs a schemeless URL with --proto-default sftp or scp. The Fluent Bit image has no curl tool, and its settings use no SFTP or SCP."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-8458"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "libcurl connection reuse across HTTP Negotiate logins. The log reader makes no outgoing requests and logs in nowhere."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-107494"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL QUIC frame queueing overload. Nothing in the log reader uses QUIC."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-124709"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL QUIC server stream memory leak. The log reader runs no QUIC server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-16742"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "systemd-homed local privilege escalation. The log reader container runs no systemd-homed and has no logged-in users."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-124851"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "zstd leaks leftover memory into the output of crafted compressed data. The log reader decompresses nothing: lines arrive as plain syslog text from nginx in the same pod."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78661"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.61.0"
-            },
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.58.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/net/html crash from crafted HTML, in Grafana's bundled data source plugins that are not used here (grafana-postgresql-datasource, grafana-pyroscope-datasource, jaeger, mssql, mysql, opentsdb, tempo). dashboards-values.yaml disables all seven, so they never load; enabling one means removing its statements here. The loki plugin is used, so its finding is on the allow list instead."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78669"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.58.0"
-            },
-            {
-              "@id": "pkg:golang/stdlib@v1.26.7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "HTTP/2 SETTINGS frame overload, in Grafana's bundled mysql plugin, which dashboards-values.yaml disables, so it never loads."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-111943"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "crypto/x509 man-in-the-middle through untrusted intermediate certificates, in Grafana's bundled mysql plugin, which dashboards-values.yaml disables, so it never opens a secure link."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78667"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "net/http crash from crafted Range headers, in Grafana's bundled mysql plugin, which dashboards-values.yaml disables, so it never loads."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-97031"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "crypto/tls overload from repeated encrypted client hello extensions, in Grafana's bundled mysql plugin, which dashboards-values.yaml disables, so it never opens a secure link."
-    },
     {
       "vulnerability": {
         "name": "CVE-2026-21728"
@@ -399,45 +44,66 @@
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-137181"
+        "name": "CVE-2026-97053"
       },
       "products": [
         {
           "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
           "subcomponents": [
             {
-              "@id": "pkg:golang/github.com/openfga/openfga@v1.18.3"
+              "@id": "pkg:golang/stdlib@v1.27.3"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenFGA unauthorized access through request evaluation timeouts and query caching. In Grafana 13.3.2, OpenFGA serves only the experimental zanzana authorization engine, which is off by default, and dashboards-values.yaml does not turn it on, so the OpenFGA server never runs. Turning zanzana on means removing this statement. Fixed in OpenFGA 1.23.0, not yet in a Grafana release."
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-140044"
+        "name": "CVE-2026-97053"
       },
       "products": [
         {
-          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "@id": "pkg:oci/loki?repository_url=index.docker.io/grafana/loki",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r31"
-            },
-            {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r31"
-            },
-            {
-              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r31"
+              "@id": "pkg:golang/stdlib@v1.26.10"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox HTTP daemon shows files outside its document root when none is set. The Trivy Operator image runs only its trivy-operator program and never starts BusyBox's HTTP daemon. Fixed in busybox 1.37.0-r32, not yet in a Trivy Operator release."
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/traefik?repository_url=index.docker.io/library/traefik",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.38.0-r9"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
     },
     {
       "vulnerability": {
@@ -445,31 +111,35 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r0"
-            },
-            {
-              "@id": "pkg:apk/alpine/libssl3@3.5.9-r0"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
-          "subcomponents": [
-            {
-              "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r2"
-            },
-            {
-              "@id": "pkg:apk/alpine/libssl3@3.5.9-r2"
+              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL crash through unbounded QUIC frame queueing. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, Go programs that use Go's own TLS, not OpenSSL, and make no QUIC connections. Fixed in OpenSSL 3.5.10-r0, not yet in a Trivy Operator or Trivy release."
+      "impact_statement": "OpenSSL QUIC frame queueing overload. Nothing in the log reader uses QUIC."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-12064"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "curl skips the SSH host check only when the curl tool runs a schemeless URL with --proto-default sftp or scp. The Fluent Bit image has no curl tool, and its settings use no SFTP or SCP."
     },
     {
       "vulnerability": {
@@ -477,20 +147,35 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r0"
-            },
-            {
-              "@id": "pkg:apk/alpine/libssl3@3.5.9-r0"
+              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL memory leak in QUIC stream handling. The Trivy Operator image runs only its trivy-operator program, a Go program that uses Go's own TLS, not OpenSSL, and makes no QUIC connections. Fixed in OpenSSL 3.5.9-r2, not yet in a Trivy Operator release."
+      "impact_statement": "OpenSSL QUIC server stream memory leak. The log reader runs no QUIC server."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124851"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "zstd leaks leftover memory into the output of crafted compressed data. The log reader decompresses nothing: lines arrive as plain syslog text from nginx in the same pod."
     },
     {
       "vulnerability": {
@@ -539,76 +224,43 @@
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-97053"
+        "name": "CVE-2026-16742"
       },
       "products": [
         {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
           "subcomponents": [
             {
-              "@id": "pkg:golang/stdlib@v1.27.4"
-            },
-            {
-              "@id": "pkg:golang/stdlib@v1.27.3"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/loki?repository_url=index.docker.io/grafana/loki",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.10"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.27.4"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/prometheus-config-reloader?repository_url=quay.io/prometheus-operator/prometheus-config-reloader",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.10"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.27.3"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.27.4"
+              "@id": "pkg:deb/debian/libsystemd0@257.13-1~deb13u1"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+      "impact_statement": "systemd-homed local privilege escalation. The log reader container runs no systemd-homed and has no logged-in users."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-38754"
+        "name": "CVE-2026-8458"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "libcurl connection reuse across HTTP Negotiate logins. The log reader makes no outgoing requests and logs in nowhere."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
       },
       "products": [
         {
@@ -624,15 +276,25 @@
               "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
             }
           ]
-        },
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754"
+      },
+      "products": [
         {
-          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
             },
             {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
             },
             {
               "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
@@ -646,37 +308,48 @@
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-124747"
+        "name": "CVE-2026-97053"
       },
       "products": [
-        {
-          "@id": "pkg:oci/traefik?repository_url=index.docker.io/library/traefik",
-          "subcomponents": [
-            {
-              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
-            },
-            {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
-            },
-            {
-              "@id": "pkg:apk/alpine/ssl_client@1.38.0-r9"
-            }
-          ]
-        },
         {
           "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
-            },
-            {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
-            },
-            {
-              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
-        },
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107494"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r2"
+            },
+            {
+              "@id": "pkg:apk/alpine/libssl3@3.5.9-r2"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "OpenSSL crash through unbounded QUIC frame queueing. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, Go programs that use Go's own TLS, not OpenSSL, and make no QUIC connections. Fixed in OpenSSL 3.5.10-r0, not yet in a Trivy Operator or Trivy release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "products": [
         {
           "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
           "subcomponents": [
@@ -695,6 +368,264 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "BusyBox shell heap overflow when it splits words in crafted input. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, which never starts the shell with outside input. Fixed in busybox 1.37.0-r33, not yet in a Trivy Operator or Trivy release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/prometheus-config-reloader?repository_url=quay.io/prometheus-operator/prometheus-config-reloader",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.26.10"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78661"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.61.0"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "x/net/html crash from crafted HTML. kube-state-metrics, prometheus and promtool parse no HTML from outside the cluster."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.27.3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56851"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/text@v0.40.0"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "x/text crash in the Nickname profile, which kube-state-metrics does not use."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56854"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/crypto@v0.54.0"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "x/crypto/ssh login bypass. kube-state-metrics runs no SSH server."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78661"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.57.0"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "x/net/html crash from crafted HTML. kube-state-metrics, prometheus and promtool parse no HTML from outside the cluster."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78667"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.26.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "net/http overload from crafted Range headers on served files. kube-state-metrics serves no files in ranges."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-84304"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "gRPC DATA frame overload. kube-state-metrics runs no gRPC server."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-84445"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "gRPC malformed request overload. kube-state-metrics runs no gRPC server."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97031"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.26.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "crypto/tls overload through ECH extensions. kube-state-metrics does not use ECH."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.26.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+    },
+    {
+      "vulnerability": {
+        "name": "GHSA-hrxh-6v49-42gf"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "gRPC xDS access rules. kube-state-metrics does not use xDS."
     }
   ]
 }

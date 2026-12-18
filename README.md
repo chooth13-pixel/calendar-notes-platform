@@ -38,6 +38,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
   - [Script tests](#script-tests)
   - [Third-party image scan](#third-party-image-scan)
   - [Scan review](#scan-review)
+  - [Troubleshooting: Pipeline failure due to a scan finding](#troubleshooting-pipeline-failure-due-to-a-scan-finding)
   - [Troubleshooting: Pipeline failure due to config drift](#troubleshooting-pipeline-failure-due-to-config-drift)
 - [Commit messages](#commit-messages)
   - [Changelog](#changelog)
@@ -59,7 +60,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
 |---|---|---|
 | `helmfile.d/10-proxy.yaml`, `proxy/` | The proxy's chart, its pinned version and its settings | [Proxy](#proxy) |
 | `helmfile.d/20-observability.yaml.gotmpl`, `observability/` | The observability stack's charts, their settings, the dashboard views, and the `off` settings | [Observability](#observability) |
-| `scripts/` | `pipeline.sh`, `scan-review.sh`, `script-tests.sh` and `commit-message.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
+| `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `script-tests.sh` and `commit-message.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
 | `scripts/tests/` | The script tests, their mock tools, and bats as git submodules | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `.githooks/` | The hooks that start the pipeline on a test branch and check commit messages | [Starting on a test branch](#starting-on-a-test-branch) |
 | `vex.openvex.json`, `.trivyignore.yaml`, `security/` | Reviewed scan findings, and the scan review's decisions file | [Third-party image scan](#third-party-image-scan), [Scan review](#scan-review) |
@@ -161,7 +162,7 @@ Stages run fastest first, and a failing step stops the run with a `FAILED` line 
 | Stage | What runs | What stops the run |
 |---|---|---|
 | Branch check | Claims the run's lock, finds yq, and checks the branch, that every file is committed, that `main` has not moved since the branch began, and the commit messages (see [Commit messages](#commit-messages)) | Another run going, yq not found, a commit message without a type, any other branch, an uncommitted or untracked file, or `main` having moved. Bring the branch up to date with `main`, which starts a fresh run |
-| Desired-state check | The script tests, then the dashboard views and every chart filled in with its settings, and the observability stack with its off settings (see [Turning the stack off and on](#turning-the-stack-off-and-on)). It needs the internet to fetch the charts, but no cluster | A failing script test, a view or chart that doesn't build, or a part that doesn't come out at zero pods or with the node rule |
+| Desired-state check | The script tests, the scan exceptions against the decisions file (see [Scan review](#scan-review)), then the dashboard views and every chart filled in with its settings, and the observability stack with its off settings (see [Turning the stack off and on](#turning-the-stack-off-and-on)). It needs the internet to fetch the charts, but no cluster | A failing script test, exception files that don't match the decisions file, a view or chart that doesn't build, or a part that doesn't come out at zero pods or with the node rule |
 | Third-party image scan | Trivy scans every image the charts run (see [Third-party image scan](#third-party-image-scan)) | A high or critical finding, or an image that can't be fetched or scanned |
 | Install | With the admin login: the dashboard views, then the pinned Gateway API definitions, then `helmfile sync` for every chart | A chart that fails or isn't up within 5 minutes, which is rolled back |
 | Main | Commits the run's changelog section (see [Changelog](#changelog)), fast-forwards `main` to it, switches the folder to `main` and deletes the test branch | `main` can't be fast-forwarded |
@@ -196,9 +197,9 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > ```
 
 ### Script tests
-`./scripts/script-tests.sh` tests `pipeline.sh` and `scan-review.sh` themselves, with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+`./scripts/script-tests.sh` tests `pipeline.sh`, `scan-review.sh` and `exceptions.sh` themselves, with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
 
-The tests in `scripts/tests/pipeline-run.bats` and `scripts/tests/scan-review.bats` run each whole script in a throwaway platform repo, and what each one checks is in its name. Mock `kubectl`, `helm`, `helmfile` and `trivy` from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print. The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
+The tests in `scripts/tests/pipeline-run.bats`, `scripts/tests/scan-review.bats` and `scripts/tests/exceptions.bats` run each whole script in a throwaway platform repo, and what each one checks is in its name. Mock `kubectl`, `helm`, `helmfile` and `trivy` from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print. The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -216,7 +217,7 @@ Every image the charts run is listed from the charts as Helmfile fills them in, 
 
 Each image is scanned once, for high and critical findings, whether or not a fix exists. The run stops on any such finding, after every image has been scanned, so one run shows all of them. Unknown, low and medium findings are not shown, so the output holds only what needs action; the image scanner in the cluster records them for running images. An image that can't be fetched or scanned stops the run too. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-A reviewed high or critical finding with no fixed image yet can be let through in one of two ways, depending on whether its risky code runs here.
+A reviewed high or critical finding with no fixed image yet can be let through in one of two ways, depending on whether its risky code runs here. Both files are written from the scan review's decisions file by `./scripts/exceptions.sh` (see [Scan review](#scan-review)), so they aren't edited by hand.
 
 **Not affected:** the risky code never runs here, such as an SSH flaw in a program that runs no SSH server. These are statements in `vex.openvex.json`, an [OpenVEX](https://openvex.dev) document, with the status `not_affected`, a standard justification such as `vulnerable_code_not_in_execute_path`, and the reason in `impact_statement`. Each statement names the image as its product and the vulnerable package, at its exact version, as a subcomponent. So it only covers that image, and it stops matching by itself when the package version changes, which brings the finding back for a fresh review. It has no end date:
 ```json
@@ -234,7 +235,7 @@ A reviewed high or critical finding with no fixed image yet can be let through i
 }
 ```
 
-The image product is `pkg:oci/<image name>?repository_url=<registry>/<repository>`, with Docker Hub images under `index.docker.io`. The package is the purl Trivy reports for it, such as `pkg:golang/...`, `pkg:deb/debian/...` or `pkg:apk/alpine/...`. A statement that doesn't match leaves the finding in place, so a mistake shows up as a stopped run.
+A statement that doesn't match leaves the finding in place, so a mistake shows up as a stopped run.
 
 **Accepted for now:** the risky code does run here, but the risk is accepted until a fixed image exists. These go on the allow list, `.trivyignore.yaml`. Each entry names the finding's ID, why it is accepted, where it was found, and the date its skip ends. For a program's own libraries, that is the file in the image, under `paths` (the first column of Trivy's findings, such as `bin/prometheus`); for a system package, it is the package and its exact version, under `purls` (such as `pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1`). The same ID in another file still stops the run, and after the end date the finding stops the run again:
 ```yaml
@@ -246,7 +247,7 @@ vulnerabilities:
     expired_at: 2026-12-31
 ```
 
-Before an allow list entry ends, check whether a newer image or chart version has the fix. If one does, update to it and remove the entry. If not, review the finding again and move its date.
+Before an allow list entry ends, check whether a newer image or chart version has the fix. If one does, update to it, and the next scan review drops the entry. If not, review the finding again and move its date in the decisions file.
 
 References: https://trivy.dev/latest/docs/supply-chain/vex/file/ and https://trivy.dev/latest/docs/configuration/filtering/
 
@@ -255,9 +256,19 @@ A scan review decides on every high and critical finding again, at least before 
 ```sh
 ./scripts/scan-review.sh
 ```
-It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image, with its packages, files, severity and fixed versions. A new finding comes in as `undecided`; a decided one keeps its decision until its packages change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment lists the fields to fill in and the actions.
+It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image, with its packages, files, severity and fixed versions. A new finding comes in as `undecided`; a decided one keeps its decision until its packages or files change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
 
-The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason, then commit the decisions file. The script's header says the rest.
+The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason. Then write the exception files from the decisions file, and commit all three:
+```sh
+./scripts/exceptions.sh
+```
+Only two actions write an exception: `not-affected` a VEX statement, and `accept` an allow list entry; the others leave the finding to stop the run until its fix lands. The Desired-state check runs `./scripts/exceptions.sh --check`, which stops the run, showing the differences, when the exception files don't match the decisions file. Each script's header says the rest.
+
+### Troubleshooting: Pipeline failure due to a scan finding
+A run that stops at "Scan the images, high and critical findings" names each finding with its image and package. If a newer image or chart version has the fix, update to it. Otherwise, let the finding through with a decision in `security/exceptions.yaml`, not by editing `.trivyignore.yaml` or `vex.openvex.json`, which the Desired-state check refuses:
+1. Run `./scripts/scan-review.sh`, which adds the finding as an `undecided` entry with its packages and files filled in. To scan only the one image, copy an existing entry instead, and take its package IDs from `trivy image --format json <image>` (each finding's `PkgIdentifier.PURL`, without the part from `?`).
+2. Fill in its impact, risk, action and reason, with a justification for `not-affected` or an end date for `accept`.
+3. Run `./scripts/exceptions.sh`, then commit the decisions file and both exception files.
 
 ### Troubleshooting: Pipeline failure due to config drift
 Config drift is a chart setting changed in the cluster by hand, such as a memory cap set with `kubectl set resources`. Helm applies its settings server-side, so it stops on any setting another tool owns with a different value: the run fails at "Install the charts" with a conflict naming the field and its owner, such as `kubectl-set`, and Helm's rollback stops on the same conflict. Running the pipeline again doesn't help, and neither does clearing the object's managed fields, because the cluster hands them to `before-first-apply`, which still conflicts.
