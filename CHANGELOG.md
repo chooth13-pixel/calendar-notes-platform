@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-18 (609ec74)
+
+### Added
+
+- Generate the scan exceptions from one decisions file
+
 ## 2026-12-18 (5d1f601)
 
 ### Added
