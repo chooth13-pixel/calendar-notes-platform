@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-18 (defbfa5)
+
+### Other
+
+- Add the project story to the README (docs)
+
 ## 2026-12-17 (3dcafaf)
 
 ### Other
