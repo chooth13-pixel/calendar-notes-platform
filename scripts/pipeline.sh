@@ -31,6 +31,9 @@ readonly helmfile="${HELMFILE:-helmfile}"
 readonly trivy="${TRIVY:-trivy}"
 readonly yq="${YQ:-yq}"
 
+source scripts/lib/images.sh
+source scripts/lib/scan.sh
+
 # The observability stack's own helmfile, the only one with off settings.
 readonly observability_file="helmfile.d/20-observability.yaml.gotmpl"
 
@@ -160,11 +163,6 @@ build_views() {
   "$kubectl" kustomize observability > /dev/null
 }
 
-# render_charts: prints every chart in helmfile.d/ filled in with its settings file, as it is installed.
-render_charts() {
-  "$helmfile" --quiet --helm-binary "$helm" template
-}
-
 # check_charts: fails when a chart does not fill in. The filled-in charts are not needed here, so they are hidden; errors still show.
 check_charts() {
   render_charts > /dev/null
@@ -203,12 +201,8 @@ check_off() {
 ## Third-party image scan
 
 # list_images: writes every image the charts run to the images file, once each, then shows them. It fails when the charts do not fill in, or when no image is found, because the stack always runs some.
-# yq prints the value of every "image" key.
-# Reason: only text values count, because a chart setting can name an image with nested fields instead.
 list_images() {
-  local images
-  images=$(render_charts) || return 1
-  "$yq" eval --no-doc '.. | select(tag == "!!map" and has("image")) | .image | select(tag == "!!str")' - <<< "$images" | sort -u > "$images_file"
+  chart_images > "$images_file" || return 1
   [ -s "$images_file" ] || { echo "No images found in the charts."; return 1; }
   cat "$images_file"
 }
@@ -218,7 +212,7 @@ list_images() {
 check_findings() {
   local image result=0
   while read -r image; do
-    "$trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile "$allow_list" --vex "$vex_file" "$image" || result=1
+    image_findings "$image" --exit-code 1 --ignorefile "$allow_list" --vex "$vex_file" || result=1
   done < "$images_file"
   return "$result"
 }

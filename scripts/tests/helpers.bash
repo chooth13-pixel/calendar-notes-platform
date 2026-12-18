@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
 
-# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the pipeline calls them instead of the real kubectl, helmfile and trivy. Each call is written to a log file. The change ends with the test. yq is not mocked: the off check's tests read real filled-in charts with it, so YQ, when set, still names it.
+# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the scripts call them instead of the real kubectl, helm, helmfile and trivy. Each call is written to a log file. The change ends with the test. yq is not mocked: the off check's tests read real filled-in charts with it, so YQ, when set, still names it.
 use_fakes() {
   # Reason: a pipeline that runs these tests passes on its own settings, which name the real tools, so they are cleared here.
   unset CLIFF HELM HELMFILE KUBECTL TRIVY
@@ -22,18 +22,20 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to.
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline and the scan review, with their shared scripts/lib/, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to, and a copy of .gitignore says which review files git ignores.
 # Use it as: make_platform_repo "<folder>"
 make_platform_repo() {
   local dir=$1 source="$BATS_TEST_DIRNAME/../.."
   git init --quiet --initial-branch=main "$dir"
   mkdir "$dir/scripts" "$dir/observability" "$dir/helmfile.d"
-  cp "$source/scripts/pipeline.sh" "$dir/scripts/"
+  cp "$source/scripts/pipeline.sh" "$source/scripts/scan-review.sh" "$dir/scripts/"
+  cp -R "$source/scripts/lib" "$dir/scripts/"
   printf '#!/usr/bin/env bash\necho "script-tests.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/script-tests.sh"
   chmod +x "$dir/scripts/script-tests.sh"
   printf '#!/usr/bin/env bash\necho "commit-message.sh $*" >> "$FAKE_LOG"\n' > "$dir/scripts/commit-message.sh"
   chmod +x "$dir/scripts/commit-message.sh"
   printf '# Changelog\n' > "$dir/CHANGELOG.md"
+  cp "$source/.gitignore" "$dir/"
   printf 'releases: []\n' > "$dir/helmfile.d/20-observability.yaml.gotmpl"
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
@@ -84,4 +86,43 @@ stub_off_charts() {
 stub_off_result() {
   local code=$1
   export FAKE_OFF_RESULT="$code"
+}
+
+# stub_scan_findings: sets the Trivy report the mock trivy writes for each image the scan review scans: the chart's image, quay.io/example/tool:1.0, with the given findings in its program, bin/tool.
+# Use it as: stub_scan_findings "<finding objects, comma-separated>", each made with finding_json
+stub_scan_findings() {
+  local findings=$1
+  export FAKE_SCAN_REPORT="{\"ArtifactName\": \"quay.io/example/tool:1.0\", \"Results\": [{\"Target\": \"bin/tool\", \"Class\": \"lang-pkgs\", \"Vulnerabilities\": [$findings]}]}"
+}
+
+# finding_json: prints one Trivy finding, rated HIGH.
+# Use it as: finding_json "<finding>" "<package>" "<version>" "<fixed version>"
+finding_json() {
+  local finding=$1 package=$2 version=$3 fixed=$4
+  printf '{"VulnerabilityID": "%s", "Severity": "HIGH", "PkgName": "%s", "InstalledVersion": "%s", "FixedVersion": "%s"}' "$finding" "$package" "$version" "$fixed"
+}
+
+# set_decisions: writes the throwaway repo's decisions file, security/exceptions.yaml, as a review left it.
+# Use it as: set_decisions "<YAML>"
+set_decisions() {
+  local decisions=$1
+  mkdir -p "$PLATFORM/security"
+  printf '%s\n' "$decisions" > "$PLATFORM/security/exceptions.yaml"
+}
+
+# decided_entries: prints a decisions file with decided entries for the chart's image: each finding accepted for one package, with a reason.
+# Use it as: decided_entries "<finding>" "<package@version>" "<reason>" [ "<finding>" "<package@version>" "<reason>" ... ]
+decided_entries() {
+  printf 'dependencies:\n  - dependency: quay.io/example/tool\n    version: "1.0"\n    findings:\n'
+  while [ $# -ge 3 ]; do
+    printf '      - finding: %s\n        severity: HIGH\n        packages:\n          - %s\n        files:\n          - bin/tool\n        fixed_in: []\n        impact: Crash\n        risk: Local only\n        action: accept\n        reason: %s\n        justification: ""\n        until: "2027-01-17"\n        reviewed: "2026-12-18"\n' "$1" "$2" "$3"
+    shift 3
+  done
+}
+
+# decision: prints one field of one finding's entry in the throwaway repo's decisions file.
+# Use it as: decision "<finding>" "<field>"
+decision() {
+  local finding=$1 field=$2
+  FINDING="$finding" yq ".dependencies[].findings[] | select(.finding == strenv(FINDING)) | .$field" "$PLATFORM/security/exceptions.yaml"
 }

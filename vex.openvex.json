@@ -624,11 +624,77 @@
               "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
             }
           ]
+        },
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox shell heap overflow when it splits words in crafted input. The Trivy Operator image runs only its trivy-operator program, which never starts the shell with outside input. Fixed in busybox 1.37.0-r33, not yet in a Trivy Operator release."
+      "impact_statement": "BusyBox shell heap overflow when it splits words in crafted input. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, which never starts the shell with outside input. Fixed in busybox 1.37.0-r33, not yet in a Trivy Operator or Trivy release."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/traefik?repository_url=index.docker.io/library/traefik",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.38.0-r9"
+            }
+          ]
+        },
+        {
+          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
+        },
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
     }
   ]
 }

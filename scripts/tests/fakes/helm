@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A mock of helm in the script tests. Only helmfile calls it, and the mock helmfile doesn't, so it only has to be found. It records the call and passes.
+echo "helm $*" >> "$FAKE_LOG"
+exit 0
