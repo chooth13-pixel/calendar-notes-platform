@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-18 (5d1f601)
+
+### Added
+
+- Add a scan review script
+
 ## 2026-12-18 (defbfa5)
 
 ### Other
