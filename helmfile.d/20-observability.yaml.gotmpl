@@ -32,7 +32,7 @@ releases:
   - name: prometheus
     namespace: calendar-notes
     chart: prometheus-community/prometheus
-    version: 29.49.0
+    version: 31.3.1
     values:
       - ../observability/metrics-values.yaml
 {{- if eq .Environment.Name "off" }}

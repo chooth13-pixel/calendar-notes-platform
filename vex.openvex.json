@@ -3,44 +3,35 @@
   "@id": "urn:calendar-notes-platform:vex:third-party-images",
   "author": "calendar-notes-platform maintainers",
   "tooling": "scripts/exceptions.sh",
-  "timestamp": "2026-12-18T00:00:00Z",
+  "timestamp": "2026-12-19T00:00:00Z",
   "version": 1,
   "statements": [
     {
       "vulnerability": {
-        "name": "CVE-2026-21728"
+        "name": "CVE-2026-97044"
       },
       "products": [
         {
           "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
           "subcomponents": [
             {
-              "@id": "pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "Tempo overload from large queries, in Grafana's bundled tempo plugin, which dashboards-values.yaml disables until traces are added. The odd version is a Go pseudo-version for a 2026-09-10 Tempo commit, which Trivy compares as older than 2.x."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-28377"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
-          "subcomponents": [
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
+            },
             {
-              "@id": "pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d"
+              "@id": "pkg:golang/golang.org/x/net@v0.63.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.3"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "Tempo server status page shows the S3 encryption key. Grafana's bundled tempo plugin only reads traces: it runs no Tempo server or status page, has no S3 storage, and dashboards-values.yaml disables it until traces are added."
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "no Grafana release has the fix yet (13.4.0 is the newest). The only hostnames Grafana converts come from its data source URLs, set from the repo, so an attacker can't supply a crafted one."
     },
     {
       "vulnerability": {
@@ -61,7 +52,85 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+      "impact_statement": "the flaw only affects Go HTTP clients set to use an https:// proxy; no image is given a proxy, so that code never runs (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-21728"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "the attack targets a Tempo server's query API, and none runs here. The Tempo library is only in the Tempo data source plugin, which is disabled and never loads (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-28377"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/grafana?repository_url=index.docker.io/grafana/grafana",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "the attack reads a Tempo server's /status/config page, and no Tempo server runs here. The Tempo library is only in the Tempo data source plugin, which is disabled and never loads (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97044"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/loki?repository_url=index.docker.io/grafana/loki",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.26.10"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Go converts hostnames only on outgoing requests, and Loki makes none, as it keeps its data on a local disk (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97047"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/loki?repository_url=index.docker.io/grafana/loki",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.26.10"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "no Loki release has the fix yet (3.7.11 is the newest). The flaw is triggered by the backend a reverse proxy forwards to. Loki runs as one process, so the only backend it could forward to is itself, and an attacker can't control its answers."
     },
     {
       "vulnerability": {
@@ -79,7 +148,7 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+      "impact_statement": "the flaw only affects Go HTTP clients set to use an https:// proxy. Loki is given no proxy and makes no outgoing requests, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -90,10 +159,10 @@
           "@id": "pkg:oci/traefik?repository_url=index.docker.io/library/traefik",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
+              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
             },
             {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
             },
             {
               "@id": "pkg:apk/alpine/ssl_client@1.38.0-r9"
@@ -103,25 +172,7 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-107494"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL QUIC frame queueing overload. Nothing in the log reader uses QUIC."
+      "impact_statement": "the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and Traefik never runs wget, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -138,62 +189,26 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "curl skips the SSH host check only when the curl tool runs a schemeless URL with --proto-default sftp or scp. The Fluent Bit image has no curl tool, and its settings use no SFTP or SCP."
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "the flaw is in the curl command-line tool's URL handling, not in libcurl. Trivy flags libcurl4t64 because it is built from the same curl source package, but the curl tool is not in the image (code presence check)."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-124709"
+        "name": "CVE-2026-8458"
       },
       "products": [
         {
           "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
           "subcomponents": [
             {
-              "@id": "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1"
+              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL QUIC server stream memory leak. The log reader runs no QUIC server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-124851"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "zstd leaks leftover memory into the output of crafted compressed data. The log reader decompresses nothing: lines arrive as plain syslog text from nginx in the same pod."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-136270"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u5"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "impact_statement": "glibc uses the OUTPUT_CHARSET environment variable without sanitizing it. In the log reader and log collector containers, every environment variable comes from this project's own manifests and chart values, and Fluent Bit takes no input that can change its environment, so an attacker can't set it. Fixed in Debian's 2.41-12+deb13u6, not yet in a Fluent Bit image."
+      "impact_statement": "the flaw is in libcurl, which is in the image, but only in reusing Negotiate-authenticated connections; Fluent Bit uses no Negotiate login, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -219,8 +234,8 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "An unauthenticated AS-REQ with many padata elements exhausts the stack of a KDC, the Kerberos server. Fluent Bit is not a KDC, and the log reader and log collector have no Kerberos login set up, so they never parse an AS-REQ; the Kerberos libraries are only in the image because Debian's packages pull them in. Fixed in MIT krb5 1.22.4, not yet in Debian 13 or a Fluent Bit image."
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "the flaw is in the KDC, the Kerberos server, which is not in the image; Trivy flags the four client libraries because they are built from the same krb5 source package (code presence check)."
     },
     {
       "vulnerability": {
@@ -237,26 +252,8 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "systemd-homed local privilege escalation. The log reader container runs no systemd-homed and has no logged-in users."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-8458"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/fluent-bit?repository_url=index.docker.io/fluent/fluent-bit",
-          "subcomponents": [
-            {
-              "@id": "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "libcurl connection reuse across HTTP Negotiate logins. The log reader makes no outgoing requests and logs in nowhere."
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "the flaw is in systemd-homed, which is not in the image; Trivy flags libsystemd0 because it is built from the same systemd source package. The library may run, but it does not hold the flawed code (code presence check)."
     },
     {
       "vulnerability": {
@@ -267,10 +264,10 @@
           "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
             },
             {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
             },
             {
               "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
@@ -280,7 +277,7 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
+      "impact_statement": "the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and the operator never runs wget, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -304,7 +301,49 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox shell heap overflow when it splits words in crafted input. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, which never starts the shell with outside input. Fixed in busybox 1.37.0-r33, not yet in a Trivy Operator or Trivy release."
+      "impact_statement": "the flaw is in busybox's shell, in splitting words. The operator runs its own program directly and never a shell script, so that code never runs (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97044"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "no Trivy Operator release has the fix yet (0.37.0 is the newest). The only hostnames the operator converts are the Kubernetes API, its built-in Trivy server and image names set in the repos, so an attacker can't supply a crafted one."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97047"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy-operator?repository_url=mirror.gcr.io/aquasec/trivy-operator",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "the flaw is in Go's reverse proxy, which is built into the program, but the operator's source never uses it, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -322,7 +361,55 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+      "impact_statement": "the flaw only affects Go HTTP clients set to use an https:// proxy; the operator is given no proxy, so that code never runs (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and Trivy never runs wget, so that code never runs (reachability check)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "the flaw is in busybox's shell, in splitting words. Trivy runs its own program directly and never a shell script, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -343,55 +430,49 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "OpenSSL crash through unbounded QUIC frame queueing. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, Go programs that use Go's own TLS, not OpenSSL, and make no QUIC connections. Fixed in OpenSSL 3.5.10-r0, not yet in a Trivy Operator or Trivy release."
+      "impact_statement": "the flaw is in OpenSSL's QUIC code. Trivy uses Go's own TLS, not OpenSSL, and nothing in the image uses QUIC, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-124747"
+        "name": "CVE-2026-97044"
       },
       "products": [
         {
           "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
             },
             {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
-            },
-            {
-              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox wget heap overflow when it resumes an FTP download. The Traefik, Trivy Operator and Trivy images run only their own Go program, which fetches over HTTPS with its own code and never starts BusyBox wget. Fixed in busybox 1.37.0-r35 and 1.38.0-r12, not yet in a Traefik, Trivy Operator or Trivy release."
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "no Trivy release has the fix yet (0.77.0 is the newest). The only hostnames Trivy converts are the fixed registry address of its list of known problems and its server's in-cluster address, so an attacker can't supply a crafted one."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-38754"
+        "name": "CVE-2026-97047"
       },
       "products": [
         {
           "@id": "pkg:oci/trivy?repository_url=mirror.gcr.io/aquasec/trivy",
           "subcomponents": [
             {
-              "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r32"
+              "@id": "pkg:golang/golang.org/x/net@v0.62.0"
             },
             {
-              "@id": "pkg:apk/alpine/busybox@1.37.0-r32"
-            },
-            {
-              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r32"
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "BusyBox shell heap overflow when it splits words in crafted input. The Trivy Operator and Trivy images run only their trivy-operator or trivy program, which never starts the shell with outside input. Fixed in busybox 1.37.0-r33, not yet in a Trivy Operator or Trivy release."
+      "impact_statement": "the flaw is in Go's reverse proxy, which is built into the program, but Trivy's source never uses it, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -409,43 +490,49 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
+      "impact_statement": "the flaw only affects Go HTTP clients set to use an https:// proxy; Trivy is given no proxy, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
-        "name": "CVE-2026-97053"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/prometheus-config-reloader?repository_url=quay.io/prometheus-operator/prometheus-config-reloader",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.10"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78661"
+        "name": "CVE-2026-97044"
       },
       "products": [
         {
           "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
           "subcomponents": [
             {
-              "@id": "pkg:golang/golang.org/x/net@v0.61.0"
+              "@id": "pkg:golang/golang.org/x/net@v0.63.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "no Prometheus release has the fix yet (v3.17.0 is the newest). Prometheus scrapes pods by IP, and its other hostnames come from the cluster and the repo, so an attacker can't supply a crafted one."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97047"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net@v0.63.0"
+            },
+            {
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/net/html crash from crafted HTML. kube-state-metrics, prometheus and promtool parse no HTML from outside the cluster."
+      "impact_statement": "the flaw is in Go's reverse proxy, which is built into the program, but Prometheus's source never uses it, so that code never runs (reachability check)."
     },
     {
       "vulnerability": {
@@ -456,176 +543,14 @@
           "@id": "pkg:oci/prometheus?repository_url=quay.io/prometheus/prometheus",
           "subcomponents": [
             {
-              "@id": "pkg:golang/stdlib@v1.27.3"
+              "@id": "pkg:golang/stdlib@v1.27.4"
             }
           ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-56851"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/text@v0.40.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/text crash in the Nickname profile, which kube-state-metrics does not use."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-56854"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/crypto@v0.54.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/crypto/ssh login bypass. kube-state-metrics runs no SSH server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78661"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/golang.org/x/net@v0.57.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "x/net/html crash from crafted HTML. kube-state-metrics, prometheus and promtool parse no HTML from outside the cluster."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-78667"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "net/http overload from crafted Range headers on served files. kube-state-metrics serves no files in ranges."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-84304"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC DATA frame overload. kube-state-metrics runs no gRPC server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-84445"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC malformed request overload. kube-state-metrics runs no gRPC server."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-97031"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "crypto/tls overload through ECH extensions. kube-state-metrics does not use ECH."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-97053"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/stdlib@v1.26.6"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "With an https:// proxy set, Go's HTTP client can later send an HTTPS request to the proxy, which can then read it. None of these programs has a proxy set, so the proxy code never runs. Fixed in Go 1.26.12 and 1.27.5, not yet in a released image."
-    },
-    {
-      "vulnerability": {
-        "name": "GHSA-hrxh-6v49-42gf"
-      },
-      "products": [
-        {
-          "@id": "pkg:oci/kube-state-metrics?repository_url=registry.k8s.io/kube-state-metrics/kube-state-metrics",
-          "subcomponents": [
-            {
-              "@id": "pkg:golang/google.golang.org/grpc@v1.79.3"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "gRPC xDS access rules. kube-state-metrics does not use xDS."
+      "impact_statement": "the flaw only affects Go HTTP clients set to use an https:// proxy; Prometheus is given no proxy, so that code never runs (reachability check)."
     }
   ]
 }

@@ -92,11 +92,11 @@ The Cluster dashboard at `localhost:8082`, over the day of that run: memory use 
 - Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes. The proxy has its own `traefik` namespace, made by hand with its certificate before the first run; Helm makes it only if it is missing.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.
-- Metrics: Prometheus, from the official Helm chart 29.49.0 (Prometheus v3.16.0).
+- Metrics: Prometheus, from the official Helm chart 31.3.1 (Prometheus v3.17.0).
 - Image scanner: Trivy Operator v0.37.0, from Aqua Security's Helm chart 0.39.0.
 - Dashboards: Grafana 13.4.0, from the Grafana community's Helm chart 14.9.0, at `localhost:8082` on the local machine only.
-- Logs: Loki 3.7.10, from the Grafana community's Helm chart 21.6.0, collected by Fluent Bit 5.2.1 from Fluent Bit's Helm chart 0.58.3.
-- Proxy: Traefik v3.8.2, from Traefik's Helm chart 43.2.0 with its image raised from v3.8.1 for security fixes, with routes written with [Gateway API](https://gateway-api.sigs.k8s.io) v1.7.0, Kubernetes' current routing standard. The chart no longer ships the Gateway API definitions, so the pipeline applies them, pinned, before the charts.
+- Logs: Loki 3.7.10, from the Grafana community's Helm chart 21.6.0, collected by Fluent Bit 5.2.2 from Fluent Bit's Helm chart 0.58.3.
+- Proxy: Traefik v3.8.3, from Traefik's Helm chart 43.2.0 with its image raised from v3.8.1 for security fixes, with routes written with [Gateway API](https://gateway-api.sigs.k8s.io) v1.7.0, Kubernetes' current routing standard. The chart no longer ships the Gateway API definitions, so the pipeline applies them, pinned, before the charts.
 - Certificate: one self-signed certificate, made with openssl and trusted by hand on the local machine. No certificate service runs in the cluster.
 
 ## Setup

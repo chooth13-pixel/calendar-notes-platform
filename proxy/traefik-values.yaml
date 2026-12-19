@@ -29,10 +29,10 @@ ports:
     expose:
       default: true
     nodePort: 30081
-# Reason: chart 43.2.0 ships Traefik v3.8.1, whose Alpine 3.24 base has high findings in busybox and OpenSSL that v3.8.2, on Alpine 3.25, fixes.
-# Remove this once a chart ships v3.8.2 or newer.
+# Reason: chart 43.2.0 ships Traefik v3.8.1, and the newest chart still ships v3.8.2, whose golang.org/x/net has high findings that v3.8.3 fixes.
+# Remove this once a chart ships v3.8.3 or newer.
 image:
-  tag: v3.8.2
+  tag: v3.8.3
 # The shared Gateway, traefik-gateway. Its https listeners serve the hand-made certificate in the calendar-notes-tls secret, which never goes into a repo (see README.md, Proxy).
 # Reason: each listener takes routes only from its own stack's namespace, so a route can never land on another stack's address.
 gateway:

@@ -1,28 +1,8 @@
 # Made by ./scripts/exceptions.sh from security/exceptions.yaml: edit that file, not this one.
 # The allow list of the third-party image scan: high or critical findings whose risky code does run here, reviewed and accepted for now. Trivy skips each one until its end date, after which it stops the run again. Each entry names the files in the image (paths) for a program's own libraries, or the packages (purls) for system packages, so the same finding elsewhere still stops the run.
 vulnerabilities:
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/share/grafana/bin/grafana
-      - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/grafana-azure-monitor-datasource/gpx_grafana-azure-monitor-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/grafana-postgresql-datasource/gpx_grafana_postgresql_datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/grafana-pyroscope-datasource/gpx_grafana-pyroscope-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/jaeger/gpx_grafana-jaeger-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/loki/gpx_grafana-loki-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/mssql/gpx_grafana-mssql-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/mysql/gpx_grafana-mysql-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/opentsdb/gpx_grafana-opentsdb-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
-      - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
-    expired_at: 2026-12-31
   - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Grafana release has Go 1.27.5 or x/net 0.64.0 yet (13.4.0 is the newest). The proxy code runs, but only toward the in-cluster Prometheus and Loki, and Grafana is reachable only from the local machine; accepted for 30 days until a fixed release.
     paths:
       - usr/share/grafana/bin/grafana
       - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
@@ -40,9 +20,9 @@ vulnerabilities:
       - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). The header parsing runs on requests, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
     paths:
       - usr/share/grafana/bin/grafana
       - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
@@ -60,9 +40,9 @@ vulnerabilities:
       - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). The multipart parsing can run on requests, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
     paths:
       - usr/share/grafana/bin/grafana
       - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
@@ -80,9 +60,9 @@ vulnerabilities:
       - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97050
-    statement: CPU and memory overload from malicious JSON, which makes decoding build a large number of error values. These programs read JSON only from this project's own services, the cluster's own API and the local machine's users. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.27.5, not yet in a released image.
+    statement: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). JSON decoding runs on every query, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
     paths:
       - usr/share/grafana/bin/grafana
       - usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64
@@ -100,164 +80,62 @@ vulnerabilities:
       - usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/tempo/gpx_grafana-tempo-datasource_linux_amd64
       - usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    expired_at: 2027-01-17
+  - id: CVE-2026-97048
+    statement: no Loki release has Go 1.26.12 yet (3.7.11 is the newest). Header parsing runs on every request, but only pods in the cluster can reach Loki, and the 1 GiB cap with automatic restart limits it to a short gap in logs; accepted for 30 days until a fixed release.
     paths:
       - usr/bin/loki
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    expired_at: 2027-01-17
+  - id: CVE-2026-97049
+    statement: no Loki release has Go 1.26.12 yet (3.7.11 is the newest). Loki takes no file uploads, only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to a short gap in logs; accepted for 30 days until a fixed release.
     paths:
       - usr/bin/loki
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). Header parsing runs on requests to its metrics port, but only pods in the cluster can reach it, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
-      - usr/bin/loki
-    expired_at: 2026-12-31
+      - usr/local/bin/trivy-operator
+    expired_at: 2027-01-17
   - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/bin/loki
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/traefik
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/traefik
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). The operator takes no file uploads, only pods in the cluster can reach it, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
       - usr/local/bin/trivy-operator
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/trivy-operator
-    expired_at: 2026-12-31
-  - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/trivy-operator
-    expired_at: 2026-12-31
-  - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/trivy-operator
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97050
-    statement: CPU and memory overload from malicious JSON, which makes decoding build a large number of error values. These programs read JSON only from this project's own services, the cluster's own API and the local machine's users. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.27.5, not yet in a released image.
+    statement: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). JSON decoding runs on the Kubernetes API's answers and its scan jobs' reports, which an attacker can't write, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
       - usr/local/bin/trivy-operator
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/trivy
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - usr/local/bin/trivy
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). Header parsing runs on requests to the Trivy server, but only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
       - usr/local/bin/trivy
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). Trivy's source never reads file uploads, only pods in the cluster can reach the server, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
       - usr/local/bin/trivy
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97050
-    statement: CPU and memory overload from malicious JSON, which makes decoding build a large number of error values. These programs read JSON only from this project's own services, the cluster's own API and the local machine's users. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.27.5, not yet in a released image.
+    statement: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). JSON decoding runs on requests to the Trivy server, but only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
     paths:
       - usr/local/bin/trivy
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus-config-reloader
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus-config-reloader
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). Header parsing runs on query requests, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
     paths:
-      - bin/prometheus-config-reloader
-    expired_at: 2026-12-31
+      - bin/prometheus
+      - bin/promtool
+    expired_at: 2027-01-17
   - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus-config-reloader
-    expired_at: 2026-12-31
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
+    statement: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). The query API's form reading runs this code, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
     paths:
       - bin/prometheus
       - bin/promtool
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus
-      - bin/promtool
-    expired_at: 2026-12-31
-  - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus
-      - bin/promtool
-    expired_at: 2026-12-31
-  - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - bin/prometheus
-      - bin/promtool
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17
   - id: CVE-2026-97050
-    statement: CPU and memory overload from malicious JSON, which makes decoding build a large number of error values. These programs read JSON only from this project's own services, the cluster's own API and the local machine's users. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.27.5, not yet in a released image.
+    statement: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). JSON decoding runs on requests, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
     paths:
       - bin/prometheus
       - bin/promtool
-    expired_at: 2026-12-31
-  - id: CVE-2026-111943
-    statement: crypto/x509 man-in-the-middle through untrusted intermediate certificates. kube-state-metrics' only secure link is to the cluster's own API, inside the local cluster network. Fixed in Go 1.26.10, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-25
-  - id: CVE-2026-78669
-    statement: HTTP/2 SETTINGS frame overload. Only something inside the cluster can reach kube-state-metrics' numbers page. Fixed in x/net 0.60.0 and Go 1.26.9, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-25
-  - id: CVE-2026-97044
-    statement: CPU overload from a long hostname in the Unicode-to-ASCII hostname conversion. These programs take hostnames only from this project's own settings, and Grafana's data source addresses only from its users, who reach it from the local machine only. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    statement: CPU and memory overload in Go's reverse proxy when a backend sends a very large number of trailers. Traefik and Grafana only proxy to this project's own services inside the cluster, and the other programs proxy nothing. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in x/net 0.64.0 and Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-31
-  - id: CVE-2026-97048
-    statement: memory overload from a crafted Content-Type or Content-Disposition header in a request. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-31
-  - id: CVE-2026-97049
-    statement: a long, padded Content-Disposition header in a request stays held in memory. Only the local machine and the cluster's own services can send requests to these programs. Grafana's bundled plugins for data sources not used here never load (see dashboards-values.yaml). Fixed in Go 1.26.12 and 1.27.5, not yet in a released image.
-    paths:
-      - kube-state-metrics
-    expired_at: 2026-12-31
+    expired_at: 2027-01-17

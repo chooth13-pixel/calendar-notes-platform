@@ -2,7 +2,7 @@
 # Reason: it is the same Fluent Bit image as the web server's log reader (prod/log-reader-patch.yaml in calendar-notes-gitops), so both share one version and one set of reviewed scan findings. The chart's own default is older.
 image:
   repository: fluent/fluent-bit
-  tag: 5.2.1
+  tag: 5.2.2
 testFramework:
   enabled: false
 # Reason: a memory cap keeps the local machine responsive.
