@@ -22,13 +22,13 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, the scan review and the exceptions generator, with their shared scripts/lib/, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to, a copy of .gitignore says which review files git ignores, and an empty decisions file with the exception files written from it lets the exceptions check pass.
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, the scan review, the exceptions generator and the chart image list, with their shared scripts/lib/, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to, a copy of .gitignore says which review files git ignores, and an empty decisions file with the exception files written from it lets the exceptions check pass.
 # Use it as: make_platform_repo "<folder>"
 make_platform_repo() {
   local dir=$1 source="$BATS_TEST_DIRNAME/../.."
   git init --quiet --initial-branch=main "$dir"
   mkdir "$dir/scripts" "$dir/observability" "$dir/helmfile.d"
-  cp "$source/scripts/pipeline.sh" "$source/scripts/scan-review.sh" "$source/scripts/exceptions.sh" "$dir/scripts/"
+  cp "$source/scripts/pipeline.sh" "$source/scripts/scan-review.sh" "$source/scripts/exceptions.sh" "$source/scripts/chart-images.sh" "$dir/scripts/"
   cp -R "$source/scripts/lib" "$dir/scripts/"
   printf '#!/usr/bin/env bash\necho "script-tests.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/script-tests.sh"
   chmod +x "$dir/scripts/script-tests.sh"
@@ -38,7 +38,7 @@ make_platform_repo() {
   cp "$source/.gitignore" "$dir/"
   printf 'releases: []\n' > "$dir/helmfile.d/20-observability.yaml.gotmpl"
   mkdir "$dir/security"
-  printf 'dependencies: []\n' > "$dir/security/exceptions.yaml"
+  printf 'images: []\n' > "$dir/security/exceptions.yaml"
   "$dir/scripts/exceptions.sh" > /dev/null
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
@@ -91,6 +91,13 @@ stub_off_result() {
   export FAKE_OFF_RESULT="$code"
 }
 
+# stub_charts: sets the filled-in charts that the mock helmfile prints, as YAML documents, each starting with Helm's "# Source:" line.
+# Use it as: stub_charts "<documents>"
+stub_charts() {
+  local charts=$1
+  export FAKE_CHARTS="$charts"
+}
+
 # stub_scan_findings: sets the Trivy report the mock trivy writes for each image the scan review scans: the chart's image, quay.io/example/tool:1.0, with the given findings in its program, bin/tool.
 # Use it as: stub_scan_findings "<finding objects, comma-separated>", each made with finding_json
 stub_scan_findings() {
@@ -116,7 +123,7 @@ set_decisions() {
 # decided_entries: prints a decisions file with decided entries for the chart's image: each finding accepted for one package, with a reason.
 # Use it as: decided_entries "<finding>" "<package ID>" "<reason>" [ "<finding>" "<package@version>" "<reason>" ... ]
 decided_entries() {
-  printf 'dependencies:\n  - dependency: quay.io/example/tool\n    version: "1.0"\n    findings:\n'
+  printf 'images:\n  - image: quay.io/example/tool\n    version: "1.0"\n    findings:\n'
   while [ $# -ge 3 ]; do
     printf '      - finding: %s\n        severity: HIGH\n        packages:\n          - %s\n        files:\n          - bin/tool\n        fixed_in: []\n        impact: Crash\n        risk: Local only\n        action: accept\n        reason: %s\n        justification: ""\n        until: "2027-01-17"\n        reviewed: "2026-12-18"\n' "$1" "$2" "$3"
     shift 3
@@ -127,7 +134,7 @@ decided_entries() {
 # Use it as: decision "<finding>" "<field>"
 decision() {
   local finding=$1 field=$2
-  FINDING="$finding" yq ".dependencies[].findings[] | select(.finding == strenv(FINDING)) | .$field" "$PLATFORM/security/exceptions.yaml"
+  FINDING="$finding" yq ".images[].findings[] | select(.finding == strenv(FINDING)) | .$field" "$PLATFORM/security/exceptions.yaml"
 }
 
 # remove_decisions: removes the throwaway repo's decisions file, as before the first review.
@@ -135,12 +142,12 @@ remove_decisions() {
   rm "$PLATFORM/security/exceptions.yaml"
 }
 
-# decisions_with: prints a decisions file with one entry per dependency given, each decided with an action, for one package and, for a program's own library, its file. Each entry's reason is "Reason for <finding>.", a not-affected one's justification is vulnerable_code_not_in_execute_path, and an accepted one ends on 2027-01-17.
-# Use it as: decisions_with "<dependency>" "<finding>" "<action>" "<package ID>" "<file, or empty>" [ ... five more ... ]
+# decisions_with: prints a decisions file with one entry per image given, each decided with an action, for one package and, for a program's own library, its file. Each entry's reason is "Reason for <finding>.", a not-affected one's justification is vulnerable_code_not_in_execute_path, and an accepted one ends on 2027-01-17.
+# Use it as: decisions_with "<image>" "<finding>" "<action>" "<package ID>" "<file, or empty>" [ ... five more ... ]
 decisions_with() {
-  printf 'dependencies:\n'
+  printf 'images:\n'
   while [ $# -ge 5 ]; do
-    printf '  - dependency: %s\n    version: "1.0"\n    findings:\n      - finding: %s\n        severity: HIGH\n        packages:\n          - %s\n        files: [%s]\n        fixed_in: []\n        impact: Crash\n        risk: Local only\n        action: %s\n        reason: Reason for %s.\n        justification: vulnerable_code_not_in_execute_path\n        until: "2027-01-17"\n        reviewed: "2026-12-18"\n' "$1" "$2" "$4" "$5" "$3" "$2"
+    printf '  - image: %s\n    version: "1.0"\n    findings:\n      - finding: %s\n        severity: HIGH\n        packages:\n          - %s\n        files: [%s]\n        fixed_in: []\n        impact: Crash\n        risk: Local only\n        action: %s\n        reason: Reason for %s.\n        justification: vulnerable_code_not_in_execute_path\n        until: "2027-01-17"\n        reviewed: "2026-12-18"\n' "$1" "$2" "$4" "$5" "$3" "$2"
     shift 5
   done
 }

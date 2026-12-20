@@ -60,7 +60,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
 |---|---|---|
 | `helmfile.d/10-proxy.yaml`, `proxy/` | The proxy's chart, its pinned version and its settings | [Proxy](#proxy) |
 | `helmfile.d/20-observability.yaml.gotmpl`, `observability/` | The observability stack's charts, their settings, the dashboard views, and the `off` settings | [Observability](#observability) |
-| `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `script-tests.sh` and `commit-message.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
+| `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `chart-images.sh`, `script-tests.sh` and `commit-message.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
 | `scripts/tests/` | The script tests, their mock tools, and bats as git submodules | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `.githooks/` | The hooks that start the pipeline on a test branch and check commit messages | [Starting on a test branch](#starting-on-a-test-branch) |
 | `vex.openvex.json`, `.trivyignore.yaml`, `security/` | Reviewed scan findings, and the scan review's decisions file | [Third-party image scan](#third-party-image-scan), [Scan review](#scan-review) |
@@ -92,11 +92,12 @@ The Cluster dashboard at `localhost:8082`, over the day of that run: memory use 
 - Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes. The proxy has its own `traefik` namespace, made by hand with its certificate before the first run; Helm makes it only if it is missing.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.
-- Metrics: Prometheus, from the official Helm chart 31.3.1 (Prometheus v3.17.0).
-- Image scanner: Trivy Operator v0.37.0, from Aqua Security's Helm chart 0.39.0.
-- Dashboards: Grafana 13.4.0, from the Grafana community's Helm chart 14.9.0, at `localhost:8082` on the local machine only.
-- Logs: Loki 3.7.10, from the Grafana community's Helm chart 21.6.0, collected by Fluent Bit 5.2.2 from Fluent Bit's Helm chart 0.58.3.
-- Proxy: Traefik v3.8.3, from Traefik's Helm chart 43.2.0 with its image raised from v3.8.1 for security fixes, with routes written with [Gateway API](https://gateway-api.sigs.k8s.io) v1.7.0, Kubernetes' current routing standard. The chart no longer ships the Gateway API definitions, so the pipeline applies them, pinned, before the charts.
+- Metrics: Prometheus, from the official Helm chart.
+- Image scanner: Trivy Operator, from Aqua Security's Helm chart.
+- Dashboards: Grafana, from the Grafana community's Helm chart, at `localhost:8082` on the local machine only.
+- Logs: Loki, from the Grafana community's Helm chart, collected by Fluent Bit from Fluent Bit's Helm chart.
+- Proxy: Traefik, from Traefik's Helm chart with its image raised past the chart's own for security fixes, with routes written with [Gateway API](https://gateway-api.sigs.k8s.io) v1.7.0, Kubernetes' current routing standard. The chart no longer ships the Gateway API definitions, so the pipeline applies them, pinned, before the charts.
+- Versions running: each chart's version is pinned in `helmfile.d/`. `./scripts/chart-images.sh` lists each chart with its version, and under it each image the chart runs.
 - Certificate: one self-signed certificate, made with openssl and trusted by hand on the local machine. No certificate service runs in the cluster.
 
 ## Setup
@@ -197,9 +198,9 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > ```
 
 ### Script tests
-`./scripts/script-tests.sh` tests `pipeline.sh`, `scan-review.sh` and `exceptions.sh` themselves, with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+`./scripts/script-tests.sh` tests `pipeline.sh`, `scan-review.sh`, `exceptions.sh` and `chart-images.sh` themselves, with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
 
-The tests in `scripts/tests/pipeline-run.bats`, `scripts/tests/scan-review.bats` and `scripts/tests/exceptions.bats` run each whole script in a throwaway platform repo, and what each one checks is in its name. Mock `kubectl`, `helm`, `helmfile` and `trivy` from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print. The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
+The tests in `scripts/tests/pipeline-run.bats`, `scripts/tests/scan-review.bats`, `scripts/tests/exceptions.bats` and `scripts/tests/chart-images.bats` run each whole script in a throwaway platform repo, and what each one checks is in its name. Mock `kubectl`, `helm`, `helmfile` and `trivy` from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print. The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -256,7 +257,7 @@ A scan review decides on every high and critical finding again, at least before 
 ```sh
 ./scripts/scan-review.sh
 ```
-It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image, with its title, description, packages, files, severity and fixed versions. A new finding comes in as `undecided`; a decided one keeps its decision until its packages or files change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
+It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image with the chart that brings it in, with its title, description, packages, files, severity and fixed versions. A new finding comes in as `undecided`; a decided one keeps its decision until its packages or files change, when it is `undecided` again with its reason kept and its earlier action in `previous_action`; a finding that is gone is dropped. Its head comment explains each field and action.
 
 The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason. Then write the exception files from the decisions file, and commit all three:
 ```sh

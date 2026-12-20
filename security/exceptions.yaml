@@ -1,7 +1,8 @@
-# The scan review decisions: one entry per high or critical finding, grouped by dependency. ./scripts/scan-review.sh adds and drops entries and fills in the scan fields; a person fills in the decision fields; ./scripts/exceptions.sh then writes the exception files from the decided entries.
+# The scan review decisions: one entry per high or critical finding, grouped by image. ./scripts/scan-review.sh adds and drops entries and fills in the scan fields; a person fills in the decision fields; ./scripts/exceptions.sh then writes the exception files from the decided entries.
 
 # Scan fields:
-# dependency: the image, without its tag. version: its tag.
+# image: the image, without its tag. version: its tag.
+# chart: the Helm chart that brings the image in, with its version, such as prometheus 31.3.1, or each such chart, joined by ", ", when more than one does; a subchart's image names its parent chart. A fix can raise the chart, or override the image tag in its settings.
 # finding: the ID of the finding, such as a CVE.
 # title: what the finding is: Trivy's title, or the first sentence of its description when Trivy's title is missing or cut off.
 # description: what the finding is, in full, as Trivy describes it; empty when Trivy gives none.
@@ -14,13 +15,15 @@
 # impact: what the finding could do here, such as a crash.
 # risk: how likely and how bad that is here, such as reachable only from inside the cluster.
 # action: undecided, upgrade, fix, replace, mitigate, not-affected or accept. not-affected writes a statement in vex.openvex.json, and accept an entry in .trivyignore.yaml; the others write no exception, so the scan still stops on the finding.
+# previous_action: the action a decided entry had before the review made it undecided again, as its packages or files changed, filled in by the review; empty once the entry is decided again.
 # reason: why the action fits. It becomes the impact_statement of the VEX statement, or the statement of the allow list entry.
 # justification: for not-affected only, an OpenVEX justification, such as vulnerable_code_not_in_execute_path.
 # until: for accept only, the date the allow list entry ends, after which the scan stops on the finding again.
 # reviewed: the date the decision was last reviewed.
-dependencies:
-  - dependency: docker.io/grafana/grafana
+images:
+  - image: docker.io/grafana/grafana
     version: 13.4.0-distroless
+    chart: grafana 14.9.0
     findings:
       - finding: CVE-2026-97044
         title: 'net/http: golang: golang: Denial of Service via unrestricted DNS label length in Unicode hostname conversion'
@@ -54,6 +57,7 @@ dependencies:
         impact: a crafted hostname could make Grafana spin its CPU and slow down.
         risk: local only, very low. Grafana is reachable only from the local machine, and the hostnames it converts are its data source URLs, set from the repo, which viewers can't change.
         action: not-affected
+        previous_action: ""
         reason: no Grafana release has the fix yet (13.4.0 is the newest). The only hostnames Grafana converts come from its data source URLs, set from the repo, so an attacker can't supply a crafted one.
         justification: vulnerable_code_cannot_be_controlled_by_adversary
         until: ""
@@ -90,6 +94,7 @@ dependencies:
         impact: Grafana's data source proxy could use too much CPU or memory and restart at its 512 MiB cap.
         risk: local only, very low. Grafana proxies only to the in-cluster Prometheus and Loki, so one of those would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Grafana release has Go 1.27.5 or x/net 0.64.0 yet (13.4.0 is the newest). The proxy code runs, but only toward the in-cluster Prometheus and Loki, and Grafana is reachable only from the local machine; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -123,6 +128,7 @@ dependencies:
         impact: a crafted request could push Grafana's memory up until it restarts at its 512 MiB cap, briefly taking dashboards down.
         risk: local only. Only the local machine can reach Grafana, and the memory cap with automatic restart limits the damage to a short outage.
         action: accept
+        previous_action: ""
         reason: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). The header parsing runs on requests, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -156,6 +162,7 @@ dependencies:
         impact: crafted uploads could push Grafana's memory up until it restarts at its 512 MiB cap.
         risk: local only. Only the local machine can reach Grafana, and the memory cap with automatic restart limits the damage to a short outage.
         action: accept
+        previous_action: ""
         reason: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). The multipart parsing can run on requests, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -189,6 +196,7 @@ dependencies:
         impact: a crafted JSON request, such as a dashboard query, could load Grafana's CPU and memory until it slows or restarts at its 512 MiB cap.
         risk: local only. Viewers on the local machine can send queries without logging in, but nothing outside it can reach Grafana, and the cap with automatic restart limits it to a short outage.
         action: accept
+        previous_action: ""
         reason: no Grafana release has Go 1.27.5 yet (13.4.0 is the newest). JSON decoding runs on every query, but only the local machine can reach Grafana, and the memory cap with automatic restart limits it to a short outage; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -222,6 +230,7 @@ dependencies:
         impact: a proxy in the path could read Grafana's outgoing HTTPS requests.
         risk: none here. The code is in the image but only runs when a proxy is set, and no image is given an HTTP or HTTPS proxy.
         action: not-affected
+        previous_action: ""
         reason: the flaw only affects Go HTTP clients set to use an https:// proxy; no image is given a proxy, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -242,6 +251,7 @@ dependencies:
         impact: a trace search with huge limits could exhaust a Tempo server's memory.
         risk: none here. No Tempo server runs, and the Tempo plugin is in Grafana's disabled plugins list, so its code never loads.
         action: not-affected
+        previous_action: ""
         reason: the attack targets a Tempo server's query API, and none runs here. The Tempo library is only in the Tempo data source plugin, which is disabled and never loads (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -262,12 +272,14 @@ dependencies:
         impact: an S3 encryption key for trace data could leak.
         risk: none here. No Tempo server runs, nothing uses S3, and the Tempo plugin is disabled, so its code never loads.
         action: not-affected
+        previous_action: ""
         reason: the attack reads a Tempo server's /status/config page, and no Tempo server runs here. The Tempo library is only in the Tempo data source plugin, which is disabled and never loads (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
         reviewed: "2026-12-19"
-  - dependency: docker.io/grafana/loki
+  - image: docker.io/grafana/loki
     version: 3.7.10
+    chart: loki 21.6.0
     findings:
       - finding: CVE-2026-97044
         title: 'net/http: golang: golang: Denial of Service via unrestricted DNS label length in Unicode hostname conversion'
@@ -284,6 +296,7 @@ dependencies:
         impact: a crafted hostname could make Loki spin its CPU.
         risk: none here. Go converts hostnames only on outgoing requests, and Loki makes none, as it keeps its data on a local disk.
         action: not-affected
+        previous_action: ""
         reason: Go converts hostnames only on outgoing requests, and Loki makes none, as it keeps its data on a local disk (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -303,6 +316,7 @@ dependencies:
         impact: a hostile backend could make Loki's proxy use too much CPU or memory until it restarts at its 1 GiB cap.
         risk: none or very low. Loki runs as one process, so the only backend it could proxy to is itself; whether Loki uses the proxy code at all is not checked.
         action: not-affected
+        previous_action: ""
         reason: no Loki release has the fix yet (3.7.11 is the newest). The flaw is triggered by the backend a reverse proxy forwards to. Loki runs as one process, so the only backend it could forward to is itself, and an attacker can't control its answers.
         justification: vulnerable_code_cannot_be_controlled_by_adversary
         until: ""
@@ -320,6 +334,7 @@ dependencies:
         impact: a crafted request could push Loki's memory up until it restarts at its 1 GiB cap, with a short gap in logs.
         risk: in-cluster only, very low. Only pods in the cluster can reach Loki, so one would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Loki release has Go 1.26.12 yet (3.7.11 is the newest). Header parsing runs on every request, but only pods in the cluster can reach Loki, and the 1 GiB cap with automatic restart limits it to a short gap in logs; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -337,6 +352,7 @@ dependencies:
         impact: crafted upload headers could push Loki's memory up until it restarts at its 1 GiB cap, with a short gap in logs.
         risk: very low. Loki takes no file uploads (Fluent Bit sends JSON or protobuf), and only pods in the cluster can reach it.
         action: accept
+        previous_action: ""
         reason: no Loki release has Go 1.26.12 yet (3.7.11 is the newest). Loki takes no file uploads, only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to a short gap in logs; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -354,12 +370,14 @@ dependencies:
         impact: a proxy in the path could read Loki's outgoing HTTPS requests.
         risk: none here. No proxy is set, and Loki makes no outgoing requests.
         action: not-affected
+        previous_action: ""
         reason: the flaw only affects Go HTTP clients set to use an https:// proxy. Loki is given no proxy and makes no outgoing requests, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
         reviewed: "2026-12-19"
-  - dependency: docker.io/traefik
+  - image: docker.io/traefik
     version: v3.8.3
+    chart: traefik 43.2.0
     findings:
       - finding: CVE-2026-124747
         title: 'busybox: Heap buffer overflow in wget FTP resume when the resume offset exceeds the reported file size'
@@ -375,12 +393,14 @@ dependencies:
         impact: a hostile FTP server could overflow memory in busybox's wget while it resumes a download.
         risk: none here. Traefik never runs wget; busybox is only the image's shell.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and Traefik never runs wget, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
         reviewed: "2026-12-19"
-  - dependency: fluent/fluent-bit
+  - image: fluent/fluent-bit
     version: 5.2.2
+    chart: fluent-bit 0.58.3
     findings:
       - finding: CVE-2026-12064
         title: 'curl: curl: SSH host verification bypass when using schemeless URLs with SFTP/SCP'
@@ -403,6 +423,7 @@ dependencies:
         impact: the curl command-line tool could connect to an SFTP or SCP server without checking its host key.
         risk: none here. The flawed code is in the curl tool, which the image doesn't hold; only the libcurl library is there, and Fluent Bit makes no SFTP or SCP connections.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in the curl command-line tool's URL handling, not in libcurl. Trivy flags libcurl4t64 because it is built from the same curl source package, but the curl tool is not in the image (code presence check).
         justification: vulnerable_code_not_present
         until: ""
@@ -429,6 +450,7 @@ dependencies:
         impact: a request could reuse a connection logged in to a different Negotiate (Kerberos) service and act under the wrong identity.
         risk: none here. Fluent Bit only sends logs to Loki inside the cluster and serves its metrics on port 4040; neither uses a Negotiate login.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in libcurl, which is in the image, but only in reusing Negotiate-authenticated connections; Fluent Bit uses no Negotiate login, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -447,6 +469,7 @@ dependencies:
         impact: an attacker could crash a Kerberos server (KDC) without logging in.
         risk: none here. Only the Kerberos client libraries are in the image; no KDC runs.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in the KDC, the Kerberos server, which is not in the image; Trivy flags the four client libraries because they are built from the same krb5 source package (code presence check).
         justification: vulnerable_code_not_present
         until: ""
@@ -462,12 +485,14 @@ dependencies:
         impact: a local user managed by systemd-homed could add themselves to system groups and gain privileges.
         risk: none here. systemd-homed is not in the image, only the libsystemd0 library, and nobody logs in to the container.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in systemd-homed, which is not in the image; Trivy flags libsystemd0 because it is built from the same systemd source package. The library may run, but it does not hold the flawed code (code presence check).
         justification: vulnerable_code_not_present
         until: ""
         reviewed: "2026-12-19"
-  - dependency: mirror.gcr.io/aquasec/trivy-operator
+  - image: mirror.gcr.io/aquasec/trivy-operator
     version: 0.37.0
+    chart: trivy-operator 0.39.0
     findings:
       - finding: CVE-2026-124747
         title: 'busybox: Heap buffer overflow in wget FTP resume when the resume offset exceeds the reported file size'
@@ -483,6 +508,7 @@ dependencies:
         impact: a hostile FTP server could overflow memory in busybox's wget while it resumes a download.
         risk: none here. The operator never runs wget; busybox is only the image's shell.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and the operator never runs wget, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -501,6 +527,7 @@ dependencies:
         impact: a crafted value in a shell script could crash busybox's shell.
         risk: none here. The operator runs its own program directly, never a shell script.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in busybox's shell, in splitting words. The operator runs its own program directly and never a shell script, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -520,6 +547,7 @@ dependencies:
         impact: a crafted hostname could make the operator spin its CPU and slow down scans.
         risk: 'very low. The code runs on outgoing requests, but the hostnames come from the cluster: the Kubernetes API, the built-in Trivy server and image names set in the repos.'
         action: not-affected
+        previous_action: ""
         reason: no Trivy Operator release has the fix yet (0.37.0 is the newest). The only hostnames the operator converts are the Kubernetes API, its built-in Trivy server and image names set in the repos, so an attacker can't supply a crafted one.
         justification: vulnerable_code_cannot_be_controlled_by_adversary
         until: ""
@@ -539,6 +567,7 @@ dependencies:
         impact: a hostile backend could make a proxy use too much CPU or memory.
         risk: none. The operator proxies nothing, so it has no backend.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in Go's reverse proxy, which is built into the program, but the operator's source never uses it, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -556,6 +585,7 @@ dependencies:
         impact: a crafted request to the metrics port could push the operator's memory up until it restarts at its 256 MiB cap, delaying scans.
         risk: in-cluster only, very low. A pod in the cluster would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). Header parsing runs on requests to its metrics port, but only pods in the cluster can reach it, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -573,6 +603,7 @@ dependencies:
         impact: crafted upload headers could push the operator's memory up until it restarts at its 256 MiB cap, delaying scans.
         risk: very low. The operator takes no file uploads, and only pods in the cluster can reach it.
         action: accept
+        previous_action: ""
         reason: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). The operator takes no file uploads, only pods in the cluster can reach it, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -590,6 +621,7 @@ dependencies:
         impact: crafted JSON could load the operator's CPU and memory until it restarts at its 256 MiB cap.
         risk: very low. It decodes only JSON from the Kubernetes API and its own scan jobs' reports, which an attacker can't write.
         action: accept
+        previous_action: ""
         reason: no Trivy Operator release has Go 1.27.5 yet (0.37.0 is the newest). JSON decoding runs on the Kubernetes API's answers and its scan jobs' reports, which an attacker can't write, and the 256 MiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -607,12 +639,14 @@ dependencies:
         impact: a proxy in the path could read the operator's outgoing HTTPS requests.
         risk: none here. No proxy is set.
         action: not-affected
+        previous_action: ""
         reason: the flaw only affects Go HTTP clients set to use an https:// proxy; the operator is given no proxy, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
         reviewed: "2026-12-19"
-  - dependency: mirror.gcr.io/aquasec/trivy
+  - image: mirror.gcr.io/aquasec/trivy
     version: 0.77.0
+    chart: trivy-operator 0.39.0
     findings:
       - finding: CVE-2026-124747
         title: 'busybox: Heap buffer overflow in wget FTP resume when the resume offset exceeds the reported file size'
@@ -628,6 +662,7 @@ dependencies:
         impact: a hostile FTP server could overflow memory in busybox's wget while it resumes a download.
         risk: none here. Trivy never runs wget; busybox is only the image's shell.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in busybox's wget, in resuming an FTP download. busybox is only the image's shell, and Trivy never runs wget, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -646,6 +681,7 @@ dependencies:
         impact: a crafted value in a shell script could crash busybox's shell.
         risk: none here. Trivy runs its own program directly, never a shell script.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in busybox's shell, in splitting words. Trivy runs its own program directly and never a shell script, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -684,6 +720,7 @@ dependencies:
         impact: a hostile QUIC peer could make a program using OpenSSL run out of memory.
         risk: none here. Trivy is a Go program and uses Go's own TLS, not OpenSSL, and nothing in the image uses QUIC.
         action: not-affected
+        previous_action: ""
         reason: the flaw is in OpenSSL's QUIC code. Trivy uses Go's own TLS, not OpenSSL, and nothing in the image uses QUIC, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -703,6 +740,7 @@ dependencies:
         impact: a crafted hostname could make Trivy spin its CPU and slow down scans.
         risk: very low. The code runs on outgoing requests, but the hostnames are the fixed registry address and the server's in-cluster address.
         action: not-affected
+        previous_action: ""
         reason: no Trivy release has the fix yet (0.77.0 is the newest). The only hostnames Trivy converts are the fixed registry address of its list of known problems and its server's in-cluster address, so an attacker can't supply a crafted one.
         justification: vulnerable_code_cannot_be_controlled_by_adversary
         until: ""
@@ -722,6 +760,7 @@ dependencies:
         impact: a hostile backend could make a proxy use too much CPU or memory.
         risk: none. Trivy's source never uses Go's reverse proxy (checked).
         action: not-affected
+        previous_action: ""
         reason: the flaw is in Go's reverse proxy, which is built into the program, but Trivy's source never uses it, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -739,6 +778,7 @@ dependencies:
         impact: a crafted request could push the Trivy server's memory up until it restarts at its 1 GiB cap, delaying scans.
         risk: in-cluster only, very low. A pod in the cluster would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). Header parsing runs on requests to the Trivy server, but only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -756,6 +796,7 @@ dependencies:
         impact: crafted upload headers could push the Trivy server's memory up until it restarts at its 1 GiB cap, delaying scans.
         risk: very low. Trivy's source never reads file uploads, and only pods in the cluster can reach the server.
         action: accept
+        previous_action: ""
         reason: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). Trivy's source never reads file uploads, only pods in the cluster can reach the server, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -773,6 +814,7 @@ dependencies:
         impact: crafted JSON sent to the Trivy server could load its CPU and memory until it restarts at its 1 GiB cap, delaying scans.
         risk: in-cluster only, very low. The server accepts JSON requests from any pod in the cluster.
         action: accept
+        previous_action: ""
         reason: no Trivy release has Go 1.27.5 yet (0.77.0 is the newest). JSON decoding runs on requests to the Trivy server, but only pods in the cluster can reach it, and the 1 GiB cap with automatic restart limits it to delayed scans; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -790,12 +832,14 @@ dependencies:
         impact: a proxy in the path could read Trivy's outgoing HTTPS requests.
         risk: none here. No proxy is set.
         action: not-affected
+        previous_action: ""
         reason: the flaw only affects Go HTTP clients set to use an https:// proxy; Trivy is given no proxy, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
         reviewed: "2026-12-19"
-  - dependency: quay.io/prometheus/prometheus
+  - image: quay.io/prometheus/prometheus
     version: v3.17.0
+    chart: prometheus 31.3.1
     findings:
       - finding: CVE-2026-97044
         title: 'net/http: golang: golang: Denial of Service via unrestricted DNS label length in Unicode hostname conversion'
@@ -813,6 +857,7 @@ dependencies:
         impact: a crafted hostname could make Prometheus spin its CPU.
         risk: very low. It scrapes pod IPs, and the other hostnames come from the cluster and the repo.
         action: not-affected
+        previous_action: ""
         reason: no Prometheus release has the fix yet (v3.17.0 is the newest). Prometheus scrapes pods by IP, and its other hostnames come from the cluster and the repo, so an attacker can't supply a crafted one.
         justification: vulnerable_code_cannot_be_controlled_by_adversary
         until: ""
@@ -833,6 +878,7 @@ dependencies:
         impact: a hostile backend could make a proxy use too much CPU or memory.
         risk: none. Prometheus's source never uses Go's reverse proxy (checked).
         action: not-affected
+        previous_action: ""
         reason: the flaw is in Go's reverse proxy, which is built into the program, but Prometheus's source never uses it, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
@@ -851,6 +897,7 @@ dependencies:
         impact: a crafted query request could push Prometheus's memory up until it restarts at its 512 MiB cap, with a short gap in the numbers.
         risk: in-cluster only, very low. A pod in the cluster would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). Header parsing runs on query requests, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -869,6 +916,7 @@ dependencies:
         impact: crafted form upload headers could push Prometheus's memory up until it restarts at its 512 MiB cap, with a short gap in the numbers.
         risk: in-cluster only, very low. The query API's form reading runs this code (checked), but only pods in the cluster can reach it.
         action: accept
+        previous_action: ""
         reason: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). The query API's form reading runs this code, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -887,6 +935,7 @@ dependencies:
         impact: crafted JSON could load Prometheus's CPU and memory until it restarts at its 512 MiB cap.
         risk: in-cluster only, very low. A pod in the cluster would have to be taken over first.
         action: accept
+        previous_action: ""
         reason: no Prometheus release has Go 1.27.5 yet (v3.17.0 is the newest). JSON decoding runs on requests, but only pods in the cluster can reach Prometheus, and the 512 MiB cap with automatic restart limits it to a short gap in the numbers; accepted for 30 days until a fixed release.
         justification: ""
         until: "2027-01-17"
@@ -905,6 +954,7 @@ dependencies:
         impact: a proxy in the path could read Prometheus's outgoing HTTPS requests.
         risk: none here. No proxy is set.
         action: not-affected
+        previous_action: ""
         reason: the flaw only affects Go HTTP clients set to use an https:// proxy; Prometheus is given no proxy, so that code never runs (reachability check).
         justification: vulnerable_code_not_in_execute_path
         until: ""
