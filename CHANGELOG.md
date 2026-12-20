@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-20 (672c2ab)
+
+### Added
+
+- Name each image's chart in the scan decisions
+
 ## 2026-12-19 (3e7cfd6)
 
 ### Other
