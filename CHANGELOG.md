@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-21 (69b7c7f)
+
+### Other
+
+- Fail the pipeline when a commit holds a secret (ci)
+
 ## 2026-12-21 (bde94d7)
 
 ### Other
