@@ -53,6 +53,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
   - [Image scanner](#image-scanner)
   - [Dashboards](#dashboards)
   - [Turning the stack off and on](#turning-the-stack-off-and-on)
+- [License](#license)
 
 ## Where it lives
 
@@ -673,3 +674,7 @@ To check, list the stack's pods. Off leaves only the web app's own, and the log 
 ```sh
 kubectl -n calendar-notes get pods
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
