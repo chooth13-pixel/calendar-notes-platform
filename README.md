@@ -1,8 +1,8 @@
 the scan review's decisions file |# calendar-notes-platform
 
-Part of Calendar Notes, with its docs in [`calendar-notes-docs`](https://github.com/chooth13-pixel/calendar-notes-docs) and its sibling repos [`calendar-notes-web`](https://github.com/chooth13-pixel/calendar-notes-web), [`calendar-notes-gitops`](https://github.com/chooth13-pixel/calendar-notes-gitops) and [`calendar-notes-infra`](https://github.com/chooth13-pixel/calendar-notes-infra).
+Part of Calendar Notes, with its docs in [`calendar-notes`](https://github.com/chooth13-pixel/calendar-notes) and its sibling repos [`calendar-notes-web`](https://github.com/chooth13-pixel/calendar-notes-web), [`calendar-notes-gitops`](https://github.com/chooth13-pixel/calendar-notes-gitops) and [`calendar-notes-infra`](https://github.com/chooth13-pixel/calendar-notes-infra).
 
-Calendar Notes is a calendar web app that keeps its events in the browser and opens even when the server is off. This repo holds the shared services that run in its cluster for every stack, not for one app: the proxy, which serves both stacks over https, and the observability stack beside them, which collects numbers, logs and image scan findings and shows them on dashboards. It changes rarely, so a local pipeline checks each change and installs it straight into the real stack, with Helmfile, rather than through the sync agent.
+Calendar Notes is a date-only calendar web app: each event is a note on a day, with no times. It keeps its events in the browser and opens even when the server is off. This repo holds the shared services that run in its cluster for every stack, not for one app: the proxy, which serves both stacks over https, and the observability stack beside them, which collects numbers, logs and image scan findings and shows them on dashboards. It changes rarely, so a local pipeline checks each change and installs it straight into the real stack, with Helmfile, rather than through the sync agent.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 - **Reviewed risk, not silenced risk:** each accepted finding has an end date or a "not affected" statement with its reason.
 - **Off when not needed:** one setting turns the observability stack off in seconds, keeping its stored data, and back on.
 
-How this repo fits with the others is in [How the repos fit together](https://github.com/chooth13-pixel/calendar-notes-docs/blob/main/explanation/architecture.md). What phase 1 taught, across all the repos, is on the [lessons page](https://github.com/chooth13-pixel/calendar-notes-docs/blob/main/explanation/lessons/01-offline.md).
+How this repo fits with the others is in [How the repos fit together](https://github.com/chooth13-pixel/calendar-notes/blob/main/explanation/architecture.md). What phase 1 taught, across all the repos, is on the [lessons page](https://github.com/chooth13-pixel/calendar-notes/blob/main/explanation/lessons/01-offline.md).
 
 ## Contents
 - [Where it lives](#where-it-lives)
