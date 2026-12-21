@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-21 (58a5e4f)
+
+### Other
+
+- Fix stray text, align docs with the code and set out long lists (docs)
+
 ## 2026-12-21 (aa9ad7d)
 
 ### Other
