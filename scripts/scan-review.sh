@@ -21,9 +21,10 @@ readonly trivy="${TRIVY:-trivy}"
 readonly yq="${YQ:-yq}"
 
 readonly decisions="security/exceptions.yaml"
-readonly work_dir="$(mktemp -d)"
+work_dir="$(mktemp -d)"
+readonly work_dir
 
-IFS= read -r -d '' decisions_guide <<'GUIDE'
+IFS= read -r -d '' decisions_guide << 'GUIDE'
 The scan review decisions: one entry per high or critical finding, grouped by image. ./scripts/scan-review.sh adds and drops entries and fills in the scan fields; a person fills in the decision fields; ./scripts/exceptions.sh then writes the exception files from the decided entries.
 
 Scan fields:
@@ -70,7 +71,9 @@ check_tools() {
 list_images() {
   local images
   images=$(image_charts) || return 1
-  [ -n "$images" ] || { echo "No images found in the charts." >&2; return 1; }
+  [ -n "$images" ] || {
+    echo "No images found in the charts." >&2; return 1
+  }
   printf '%s\n' "$images"
 }
 

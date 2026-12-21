@@ -1,5 +1,7 @@
+# shellcheck shell=bash
 # The images the charts run, shared by pipeline.sh, scan-review.sh and chart-images.sh.
 # Source it from the repo folder, after setting helmfile, helm and yq to the tools to use.
+: "${helmfile:?}" "${helm:?}" "${yq:?}"
 
 # render_charts: prints every chart in helmfile.d/ filled in with its settings file, as it is installed.
 render_charts() {

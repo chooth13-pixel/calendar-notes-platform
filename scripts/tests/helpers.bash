@@ -22,7 +22,7 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, the scan review, the exceptions generator and the chart image list, with their shared scripts/lib/, a mock scripts/script-tests.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to, a copy of .gitignore says which review files git ignores, and an empty decisions file with the exception files written from it lets the exceptions check pass.
+# make_platform_repo: makes a throwaway platform repo with a copy of the pipeline, the scan review, the exceptions generator and the chart image list, with their shared scripts/lib/, mock scripts/script-tests.sh and scripts/shell-checks.sh and a small helmfile.d/20-observability.yaml.gotmpl, on main with one commit. The mock tools never read the helmfile, so it only has to exist. The mock script-tests.sh records its call and passes, so a test run never starts the script tests inside itself. Its scripts/commit-message.sh is a mock too, which records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to, a copy of .gitignore says which review files git ignores, and an empty decisions file with the exception files written from it lets the exceptions check pass.
 # Use it as: make_platform_repo "<folder>"
 make_platform_repo() {
   local dir=$1 source="$BATS_TEST_DIRNAME/../.."
@@ -32,6 +32,8 @@ make_platform_repo() {
   cp -R "$source/scripts/lib" "$dir/scripts/"
   printf '#!/usr/bin/env bash\necho "script-tests.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/script-tests.sh"
   chmod +x "$dir/scripts/script-tests.sh"
+  printf '#!/usr/bin/env bash\necho "shell-checks.sh" >> "$FAKE_LOG"\n' > "$dir/scripts/shell-checks.sh"
+  chmod +x "$dir/scripts/shell-checks.sh"
   printf '#!/usr/bin/env bash\necho "commit-message.sh $*" >> "$FAKE_LOG"\n' > "$dir/scripts/commit-message.sh"
   chmod +x "$dir/scripts/commit-message.sh"
   printf '# Changelog\n' > "$dir/CHANGELOG.md"
