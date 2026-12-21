@@ -2,8 +2,21 @@
 #
 # The calendar-notes-platform pipeline. Stages run fastest first, and a failing stage stops the run.
 #
-#   Branch check:           one run at a time: a run that finds another going fails. yq is there. The run is on a test branch (test/<name>), everything is committed, main has not moved past it, and every commit on the branch has a typed message (scripts/commit-message.sh).
-#   Desired-state check:    the shell scripts pass ShellCheck and shfmt (scripts/shell-checks.sh), which fails when either is missing. No commit holds a secret (scripts/secret-scan.sh), which fails when gitleaks is missing. The script tests pass, which fail when bats is missing. The scan exceptions match the decisions file (scripts/exceptions.sh --check). The dashboard views (observability/) build, and every chart in helmfile.d/ fills in with its settings file. The observability stack also fills in with its off settings, and every part comes out at zero pods or parked by the node rule. It needs Helm, Helmfile, yq and the internet, but no cluster.
+#   Branch check:           these all hold:
+#     - one run at a time: a run that finds another going fails
+#     - yq is there
+#     - the run is on a test branch (test/<name>)
+#     - everything is committed
+#     - main has not moved past it
+#     - every commit on the branch has a typed message (scripts/commit-message.sh)
+#   Desired-state check:    all of these hold:
+#     - the shell scripts pass ShellCheck and shfmt (scripts/shell-checks.sh), which fails when either is missing
+#     - no commit holds a secret (scripts/secret-scan.sh), which fails when gitleaks is missing
+#     - the script tests pass, which fail when bats is missing
+#     - the scan exceptions match the decisions file (scripts/exceptions.sh --check)
+#     - the dashboard views (observability/) build, and every chart in helmfile.d/ fills in with its settings file
+#     - the observability stack also fills in with its off settings, and every part comes out at zero pods or parked by the node rule
+#                           It needs Helm, Helmfile, yq and the internet, but no cluster.
 #   Third-party image scan: every image the charts run is scanned for known security problems. High and critical findings stop the run, unless listed in .trivyignore.yaml with a reason and an end date, or stated not affected in vex.openvex.json, both written from security/exceptions.yaml. Lower findings are not shown; the image scanner in the cluster records them. It needs Trivy and the internet.
 #   Install:                the dashboard views, the Gateway API definitions the proxy needs, then every chart, are installed in the real stack with the admin login in PIPELINE_KUBECONFIG. A chart that fails to install is rolled back to its last working release, and the run fails.
 #   Main:                   a CHANGELOG.md section for this run, named by its date and commit, is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit. The folder then switches to main, and the test branch is deleted.
@@ -24,7 +37,12 @@ cd "$(dirname "$0")/.." || exit 1
 
 readonly run_start=$SECONDS
 
-# The kubectl, helm, helmfile, trivy and yq to use. KUBECTL, HELM, HELMFILE, TRIVY and YQ can name other ones, such as copies that are not on the PATH.
+# The tools to use. These settings can name other ones, such as copies that are not on the PATH:
+# - KUBECTL, for kubectl
+# - HELM, for helm
+# - HELMFILE, for helmfile
+# - TRIVY, for trivy
+# - YQ, for yq
 readonly kubectl="${KUBECTL:-kubectl}"
 readonly helm="${HELM:-helm}"
 readonly helmfile="${HELMFILE:-helmfile}"

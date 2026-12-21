@@ -1,4 +1,4 @@
-the scan review's decisions file |# calendar-notes-platform
+# calendar-notes-platform
 
 Part of Calendar Notes, with its docs in [`calendar-notes`](https://github.com/chooth13-pixel/calendar-notes) and its sibling repos [`calendar-notes-web`](https://github.com/chooth13-pixel/calendar-notes-web), [`calendar-notes-gitops`](https://github.com/chooth13-pixel/calendar-notes-gitops) and [`calendar-notes-infra`](https://github.com/chooth13-pixel/calendar-notes-infra).
 
@@ -22,7 +22,11 @@ flowchart LR
 ```
 
 - **One https front door:** Traefik serves both stacks over https with one self-signed certificate, with routes written in Gateway API, Kubernetes' current routing standard.
-- **Every change is checked before it's installed:** script tests, a Helmfile render check, a third-party image scan that stops on high and critical findings, then an install that rolls back on failure.
+- **Every change is checked before it's installed:**
+  - script tests
+  - a Helmfile render check
+  - a third-party image scan that stops on high and critical findings
+  - then an install that rolls back on failure
 - **Reviewed risk, not silenced risk:** each accepted finding has an end date or a "not affected" statement with its reason.
 - **Off when not needed:** one setting turns the observability stack off in seconds, keeping its stored data, and back on.
 
@@ -62,7 +66,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
 | `helmfile.d/10-proxy.yaml`, `proxy/` | The proxy's chart, its pinned version and its settings | [Proxy](#proxy) |
 | `helmfile.d/20-observability.yaml.gotmpl`, `observability/` | The observability stack's charts, their settings, the dashboard views, and the `off` settings | [Observability](#observability) |
 | `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `chart-images.sh`, `script-tests.sh`, `commit-message.sh`, `shell-checks.sh` and `secret-scan.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
-| `scripts/tests/` | The script tests, their mock tools, and bats as git submodules | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
+| `scripts/tests/` | The script tests, one test file per script (such as `pipeline-run.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`) | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `.githooks/` | The hooks that start the pipeline on a test branch and check commit messages | [Starting on a test branch](#starting-on-a-test-branch) |
 | `vex.openvex.json`, `.trivyignore.yaml`, `security/` | Reviewed scan findings, and the scan review's decisions file | [Third-party image scan](#third-party-image-scan), [Scan review](#scan-review) |
 | `cliff.toml`, `CHANGELOG.md` | The changelog and how it is built | [Changelog](#changelog) |
@@ -88,8 +92,17 @@ The Cluster dashboard at `localhost:8082`, over the day of that run: memory use 
 ![Grafana's Cluster dashboard for the calendar-notes namespace, with memory use by pod, restarts by container, and why each container last stopped](docs/images/cluster.png)
 
 ## Build-time choices
-- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services: `10-proxy.yaml`, the proxy, and `20-observability.yaml.gotmpl`, the observability stack. The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
-- Tools: kubectl v1.37.2 (client), Helm 3.8 or newer, which can fetch charts kept in OCI registries, Helmfile v1, [Trivy](https://trivy.dev) for the third-party image scan, and [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check and the image list.
+- Delivery: [Helm](https://helm.sh), through [Helmfile](https://helmfile.readthedocs.io), which lists every chart, its pinned version and its settings in `helmfile.d/`, one file per group of shared services:
+  - `10-proxy.yaml`, the proxy
+  - `20-observability.yaml.gotmpl`, the observability stack
+
+  The sync agent doesn't manage this stack: it changes about once or twice a month, mostly to renew the scan's allow list or to raise a chart version, so a passed pipeline run installs it directly.
+- Tools:
+  - kubectl v1.37.2 (client)
+  - Helm 3.8 or newer, which can fetch charts kept in OCI registries
+  - Helmfile v1
+  - [Trivy](https://trivy.dev) for the third-party image scan
+  - [yq](https://github.com/mikefarah/yq) v4.55.1, which reads the filled-in charts for the off settings check and the image list
 - Cluster: the real stack in the kind cluster built by `calendar-notes-infra`, in the `calendar-notes` namespace, which the web app's desired state in `calendar-notes-gitops` makes. The proxy has its own `traefik` namespace, made by hand with its certificate before the first run; Helm makes it only if it is missing.
 - Pipeline: a plain local script in this repo. It has no test stack: a change runs for the first time when it is installed in the real stack.
 - Versions: none. A passed run is the record of what's installed: `main` always matches the real stack.
@@ -109,9 +122,10 @@ Run these from the root of this repo.
    ```sh
    git submodule update --init
    ```
-3. Switch the git hooks on, and name the real cluster's admin login, the kubeconfig file kind wrote when `calendar-notes-infra` built the cluster (see [Starting on a test branch](#starting-on-a-test-branch)):
+3. Switch the git hooks on, make a merge on `main` always a merge commit, which they refuse, and name the real cluster's admin login, the kubeconfig file kind wrote when `calendar-notes-infra` built the cluster (see [Starting on a test branch](#starting-on-a-test-branch)):
    ```sh
    git config core.hooksPath .githooks
+   git config branch.main.mergeoptions --no-ff
    git config pipeline.kubeconfig <admin-kubeconfig>
    ```
 4. Make the https certificate, trust it on the local machine, and store it in the cluster, which makes the `traefik` namespace (see [Proxy](#proxy)).
@@ -142,7 +156,17 @@ PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 
 The Desired-state check also needs [ShellCheck](https://github.com/koalaman/shellcheck#installing) 0.12 and [shfmt](https://github.com/mvdan/sh#shfmt) 3.15, to lint the shell scripts and check their layout (see [SCRIPTS.md](SCRIPTS.md)), and [gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.30, to scan every commit for keys, tokens and passwords.
 
-> **Note: tools not on the PATH.** The pipeline finds kubectl, helm, helmfile, trivy, yq, shellcheck, shfmt and gitleaks on the PATH. To use copies kept elsewhere, name them in `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK`, `SHFMT` and `GITLEAKS`:
+> **Note: tools not on the PATH.** The pipeline finds these on the PATH. To use copies kept elsewhere, name them in the setting beside each:
+>
+> - kubectl, in `KUBECTL`
+> - helm, in `HELM`
+> - helmfile, in `HELMFILE`
+> - trivy, in `TRIVY`
+> - yq, in `YQ`
+> - shellcheck, in `SHELLCHECK`
+> - shfmt, in `SHFMT`
+> - gitleaks, in `GITLEAKS`
+>
 > ```sh
 > KUBECTL=<tools-dir>/kubectl HELM=<tools-dir>/helm HELMFILE=<tools-dir>/helmfile TRIVY=<tools-dir>/trivy YQ=<tools-dir>/yq SHELLCHECK=<tools-dir>/shellcheck SHFMT=<tools-dir>/shfmt GITLEAKS=<tools-dir>/gitleaks PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 > ```
@@ -189,7 +213,19 @@ git commit --allow-empty -m "chore: install the stack on a rebuilt cluster"
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline on their own whenever a test branch changes: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A change on any other branch starts nothing. A commit on `main`, including a merge commit, is refused, because `main` only moves when a run passes. Make the test branch from `main`, named `test/<name>`, such as `test/grafana-14.7.0`.
 
-A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK`, `SHFMT` and `GITLEAKS` from this copy's own git config when they are not already set. Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
+A run started by a hook takes these from this copy's own git config when they are not already set:
+
+- `PIPELINE_KUBECONFIG`
+- `KUBECTL`
+- `HELM`
+- `HELMFILE`
+- `TRIVY`
+- `YQ`
+- `SHELLCHECK`
+- `SHFMT`
+- `GITLEAKS`
+
+Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
 
 > **Note: tools not on the PATH.** To use copies kept elsewhere, set them once in git config too:
 > ```sh
@@ -204,9 +240,31 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > ```
 
 ### Script tests
-`./scripts/script-tests.sh` tests `pipeline.sh`, `scan-review.sh`, `exceptions.sh` and `chart-images.sh` themselves, with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+`./scripts/script-tests.sh` tests these scripts themselves:
 
-The tests in `scripts/tests/pipeline-run.bats`, `scripts/tests/scan-review.bats`, `scripts/tests/exceptions.bats` and `scripts/tests/chart-images.bats` run each whole script in a throwaway platform repo, and what each one checks is in its name. Mock `kubectl`, `helm`, `helmfile` and `trivy` from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print. The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
+- `pipeline.sh`
+- `scan-review.sh`
+- `exceptions.sh`
+- `chart-images.sh`
+
+It runs with no cluster, Helm or Trivy, but it needs yq, which reads the sample charts. `./scripts/script-tests.sh --formatter tap` lists every test. The Desired-state check runs them first, so a failing script test stops the run. Without the bats submodules, a run by hand skips them with a warning and passes, but a pipeline run fails, naming how to fetch them. The tests follow [TESTS.md](TESTS.md).
+
+The tests in these files run each whole script in a throwaway platform repo, and what each one checks is in its name:
+
+- `scripts/tests/pipeline-run.bats`
+- `scripts/tests/scan-review.bats`
+- `scripts/tests/exceptions.bats`
+- `scripts/tests/chart-images.bats`
+
+These mocks from `scripts/tests/fakes/` record each call and pass, or fail when a test asks them to, and the real yq reads what they print:
+
+- `kubectl`
+- `helm`
+- `helmfile`
+- `trivy`
+- `git-cliff`
+
+The throwaway repo's `scripts/script-tests.sh` is a mock too, so a test run never starts the script tests inside itself.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools or cluster. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -226,7 +284,13 @@ Each image is scanned once, for high and critical findings, whether or not a fix
 
 A reviewed high or critical finding with no fixed image yet can be let through in one of two ways, depending on whether its risky code runs here. Both files are written from the scan review's decisions file by `./scripts/exceptions.sh` (see [Scan review](#scan-review)), so they aren't edited by hand.
 
-**Not affected:** the risky code never runs here, such as an SSH flaw in a program that runs no SSH server. These are statements in `vex.openvex.json`, an [OpenVEX](https://openvex.dev) document, with the status `not_affected`, a standard justification such as `vulnerable_code_not_in_execute_path`, and the reason in `impact_statement`. Each statement names the image as its product and the vulnerable package, at its exact version, as a subcomponent. So it only covers that image, and it stops matching by itself when the package version changes, which brings the finding back for a fresh review. It has no end date:
+**Not affected:** the risky code never runs here, such as an SSH flaw in a program that runs no SSH server. These are statements in `vex.openvex.json`, an [OpenVEX](https://openvex.dev) document, with these fields:
+
+- the status `not_affected`
+- a standard justification such as `vulnerable_code_not_in_execute_path`
+- the reason in `impact_statement`
+
+Each statement names the image as its product and the vulnerable package, at its exact version, as a subcomponent. So it only covers that image, and it stops matching by itself when the package version changes, which brings the finding back for a fresh review. It has no end date:
 ```json
 {
   "vulnerability": { "name": "CVE-2026-12345" },
@@ -244,7 +308,16 @@ A reviewed high or critical finding with no fixed image yet can be let through i
 
 A statement that doesn't match leaves the finding in place, so a mistake shows up as a stopped run.
 
-**Accepted for now:** the risky code does run here, but the risk is accepted until a fixed image exists. These go on the allow list, `.trivyignore.yaml`. Each entry names the finding's ID, why it is accepted, where it was found, and the date its skip ends. For a program's own libraries, that is the file in the image, under `paths` (the first column of Trivy's findings, such as `bin/prometheus`); for a system package, it is the package and its exact version, under `purls` (such as `pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1`). The same ID in another file still stops the run, and after the end date the finding stops the run again:
+**Accepted for now:** the risky code does run here, but the risk is accepted until a fixed image exists. These go on the allow list, `.trivyignore.yaml`. Each entry names:
+
+- the finding's ID
+- why it is accepted
+- where it was found:
+  - for a program's own libraries, the file in the image, under `paths` (the first column of Trivy's findings, such as `bin/prometheus`)
+  - for a system package, the package and its exact version, under `purls` (such as `pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1`)
+- the date its skip ends
+
+The same ID in another file still stops the run, and after the end date the finding stops the run again:
 ```yaml
 vulnerabilities:
   - id: CVE-2026-12345
@@ -263,13 +336,40 @@ A scan review decides on every high and critical finding again, at least before 
 ```sh
 ./scripts/scan-review.sh
 ```
-It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image with the chart that brings it in, with its title, description, packages, files, severity and fixed versions. A new finding comes in as `undecided`; a decided one keeps its decision until its packages or files change, when it is `undecided` again with its reason kept and its earlier action in `previous_action`; a finding that is gone is dropped. Its head comment explains each field and action.
+It scans the same images as the pipeline, with no allow list or VEX file, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by image with the chart that brings it in, with:
 
-The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason. Then write the exception files from the decisions file, and commit all three:
+- its title
+- its description
+- its packages
+- its files
+- its severity
+- its fixed versions
+
+On each run:
+
+- a new finding comes in as `undecided`
+- a decided one keeps its decision until its packages or files change, when it is `undecided` again with its reason kept and its earlier action in `previous_action`
+- a finding that is gone is dropped
+
+Its head comment explains each field and action.
+
+The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in:
+
+- its impact
+- its risk
+- its action
+- its reason
+
+Then write the exception files from the decisions file, and commit all three:
 ```sh
 ./scripts/exceptions.sh
 ```
-Only two actions write an exception: `not-affected` a VEX statement, and `accept` an allow list entry; the others leave the finding to stop the run until its fix lands. The Desired-state check runs `./scripts/exceptions.sh --check`, which stops the run, showing the differences, when the exception files don't match the decisions file. Each script's header says the rest.
+Only two actions write an exception:
+
+- `not-affected`, a VEX statement
+- `accept`, an allow list entry
+
+The others leave the finding to stop the run until its fix lands. The Desired-state check runs `./scripts/exceptions.sh --check`, which stops the run, showing the differences, when the exception files don't match the decisions file. Each script's header says the rest.
 
 ### Troubleshooting: Pipeline failure due to a scan finding
 A run that stops at "Scan the images, high and critical findings" names each finding with its image and package. If a newer image or chart version has the fix, update to it. Otherwise, let the finding through with a decision in `security/exceptions.yaml`, not by editing `.trivyignore.yaml` or `vex.openvex.json`, which the Desired-state check refuses:
@@ -314,7 +414,9 @@ A run started by a hook takes `CLIFF` from that setting (see [Starting on a test
 
 Traefik sits in front of the web app and handles https for every stack. It is installed by this repo's pipeline, like the observability stack, but from its own file, `helmfile.d/10-proxy.yaml`, in its own `traefik` namespace, so switching the observability stack off leaves it running.
 
-- **Routes:** Traefik reads routes written with Gateway API. This repo installs the Gateway API definitions and one shared Gateway, `traefik-gateway`, and `calendar-notes-gitops` gives each stack its own route to it. Each stack has its own https listener on the Gateway, which takes routes only from that stack's namespace: `websecure-live` from `calendar-notes`, and `websecure-test` from `calendar-notes-test`.
+- **Routes:** Traefik reads routes written with Gateway API. This repo installs the Gateway API definitions and one shared Gateway, `traefik-gateway`, and `calendar-notes-gitops` gives each stack its own route to it. Each stack has its own https listener on the Gateway, which takes routes only from that stack's namespace:
+  - `websecure-live`, from `calendar-notes`
+  - `websecure-test`, from `calendar-notes-test`
 - **Addresses:** the real app on node port 30080 (`websecure-live`) and the test stack on node port 30081 (`websecure-test`), which the cluster that `calendar-notes-infra` builds maps to `https://localhost:8080` and `https://localhost:8081`. Plain http stays inside the cluster. The real app's address must never change: browser data is tied to it.
 - **Certificate:** one self-signed certificate covers `localhost` and the pipelines' test address, `calendar-notes-control-plane`, for one year. It is trusted by hand on the local machine, and stored in the cluster as the `calendar-notes-tls` secret in the `traefik` namespace, before the first run and again after each cluster rebuild. Its private key never goes into a repo. Without the secret, the Gateway has no certificate and serves nothing.
 
@@ -390,13 +492,23 @@ The certificate ends a year after it was made. Before then:
    ```sh
    sudo security delete-certificate -Z "$(openssl x509 -in <cert-dir>/calendar-notes.crt -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)" /Library/Keychains/System.keychain
    ```
-   On Windows, `certutil -delstore Root localhost`, in a terminal run as administrator, in Windows itself with WSL; on Linux, `certutil -d sql:$HOME/.pki/nssdb -D -n calendar-notes`.
+   On the other systems:
+
+   - Windows, `certutil -delstore Root localhost`, in a terminal run as administrator, in Windows itself with WSL
+   - Linux, `certutil -d sql:$HOME/.pki/nssdb -D -n calendar-notes`
 2. [Make a new one](#making-the-certificate), [trust it](#trusting-the-certificate), and [store it again](#storing-the-certificate), which replaces the secret.
 
 If the key ever leaks, do the same at once: a leaked key can fake only the names in the certificate, and only to a machine that trusts it.
 
 ## Observability
-What runs beside the web app to watch it, in the real stack only: the metrics collector, the log store with its collector, the image scanner and the dashboards. They are five Helm charts, listed in `helmfile.d/20-observability.yaml.gotmpl`, with their settings and the dashboard views in `observability/`. The [pipeline](#pipeline) installs them, and the sync agent never touches them. Each chart is pinned to one exact version in that file, which also pins its images; to update one, raise its release's `version` there. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
+What runs beside the web app to watch it, in the real stack only:
+
+- the metrics collector
+- the log store with its collector
+- the image scanner
+- the dashboards
+
+They are five Helm charts, listed in `helmfile.d/20-observability.yaml.gotmpl`, with their settings and the dashboard views in `observability/`. The [pipeline](#pipeline) installs them, and the sync agent never touches them. Each chart is pinned to one exact version in that file, which also pins its images; to update one, raise its release's `version` there. The web app itself runs in the browser and sends nothing out, so what happens after the page loads shows only in the browser's own developer tools.
 
 ### Metrics
 The metrics collector is Prometheus. It gathers numbers over time from the cluster, the sync agent and the web server. It runs in the real stack only, so the test stack stays small and fast.
@@ -538,7 +650,14 @@ Within a minute, `nginx_http_requests_total{status="404"}` goes up by one.
 Reference: https://docs.fluentbit.io/manual/data-pipeline/filters/log_to_metrics
 
 ### Logs
-The log store is [Loki](https://grafana.com/oss/loki/), and the log collector is [Fluent Bit](https://fluentbit.io). One collector runs on each node, reads what every container in the cluster writes, and sends it to the log store: the web server, the observability stack, the sync agent and the cluster's own parts. The pipelines' output is not sent there; it stays with each run. They run in the real stack only.
+The log store is [Loki](https://grafana.com/oss/loki/), and the log collector is [Fluent Bit](https://fluentbit.io). One collector runs on each node, reads what every container in the cluster writes, and sends it to the log store:
+
+- the web server
+- the observability stack
+- the sync agent
+- the cluster's own parts
+
+The pipelines' output is not sent there; it stays with each run. They run in the real stack only.
 
 - Their settings are in `observability/logs-values.yaml` and `observability/log-collector-values.yaml`.
 - Entries older than 3 days are removed, on a 2 GiB disk in the cluster. Loki has no size limit of its own, so if the disk ever fills, it stops taking new entries until old ones are removed. Rebuilding the cluster loses the entries.
@@ -574,12 +693,26 @@ The web server writes each request as a JSON event, so its fields can be searche
 {namespace="calendar-notes", container="web"} | json | status="404"
 ```
 
-shows only the requests that got a 404. The other fields are `time`, `method`, `path`, `bytes` and `request_time`.
+shows only the requests that got a 404. The other fields are:
+
+- `time`
+- `method`
+- `path`
+- `bytes`
+- `request_time`
 
 Reference: https://grafana.com/docs/loki/latest/operations/storage/retention/
 
 ### Image scanner
-The image scanner is [Trivy Operator](https://aquasecurity.github.io/trivy-operator/). It keeps checking every image running in the cluster for known security problems: the app's, the metrics stack's, its own, the sync agent's and the cluster's system parts. It catches problems found after an image passed the pipeline's scan, without waiting for a new run. Its findings stop nothing: they are read by hand. It runs in the real stack only.
+The image scanner is [Trivy Operator](https://aquasecurity.github.io/trivy-operator/). It keeps checking every image running in the cluster for known security problems:
+
+- the app's
+- the metrics stack's
+- its own
+- the sync agent's
+- the cluster's system parts
+
+It catches problems found after an image passed the pipeline's scan, without waiting for a new run. Its findings stop nothing: they are read by hand. It runs in the real stack only.
 
 - Its settings are in `observability/scanner-values.yaml`. Only image scanning is on.
 - Each scan job reads the image's root folder on the node (Trivy's `rootfs` mode), as the web image's `localhost:5001` address only works for the node, not from inside a pod. `rootfs` mode also reads compiled programs, as the pipeline's scan does, and needs Trivy to run as root in the scan jobs.
@@ -622,7 +755,11 @@ The dashboards are [Grafana](https://grafana.com/oss/grafana/). They show the me
 
 - Its settings are in `observability/dashboards-values.yaml`, including its two data sources, the metrics collector and the log store, with the fixed uids `prometheus` and `loki` that the views use.
 - No login: visitors see the dashboards as viewers, who can't change anything. The admin's password is in the `grafana` secret (see [Check the dashboards](#check-the-dashboards)).
-- Four views, in the Calendar Notes folder: Web server, Sync agent, Cluster and Image findings, each one JSON file in `observability/dashboards/`.
+- Four views, in the Calendar Notes folder, each one JSON file in `observability/dashboards/`:
+  - Web server
+  - Sync agent
+  - Cluster
+  - Image findings
 - No disk: everything Grafana shows comes from the repo's files, so a restart brings it all back, and changes made in the browser are lost.
 - To add a view, add its JSON file to `observability/dashboards/` and to the `grafana-dashboards` list in `observability/kustomization.yaml`. Give it a fixed `uid`, and name its data source by uid. A view can be built in the browser as the admin, then saved with Export, Export as JSON.
 - Grafana's bundled data source plugins that aren't used here are never loaded (`disable_plugins`), and their known findings are "not affected" statements in `vex.openvex.json`. To use one, remove it from `disable_plugins` and remove its statements, so the pipeline's scan checks it again.
@@ -647,7 +784,14 @@ Sign in as `admin` with it, go to Connections, Data sources, open `Prometheus`, 
 
 Still signed in, go to Connections, Add new connection, and search for MySQL or Tempo. None of the seven disabled plugins should be offered.
 
-Go to Dashboards, then the Calendar Notes folder. It holds the four views: Web server, Sync agent, Cluster and Image findings. To see that they come back by themselves, restart Grafana, wait until its pod is ready, and open them again:
+Go to Dashboards, then the Calendar Notes folder. It holds the four views:
+
+- Web server
+- Sync agent
+- Cluster
+- Image findings
+
+To see that they come back by themselves, restart Grafana, wait until its pod is ready, and open them again:
 ```sh
 kubectl -n calendar-notes rollout restart deployment grafana
 kubectl -n calendar-notes rollout status deployment grafana

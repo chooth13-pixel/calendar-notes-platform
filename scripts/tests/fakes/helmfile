@@ -4,7 +4,7 @@
 # Asked to fill in the charts with the off settings, it ends with FAKE_OFF_RESULT, which tests set to 1 for an off file that doesn't fill in, and prints FAKE_OFF_CHARTS, or by default one part at zero pods and one parked part.
 # Asked to install the charts, it ends with FAKE_INSTALL_RESULT, which tests set to 1 for a chart that fails to install and is rolled back.
 echo "helmfile $* (KUBECONFIG=${KUBECONFIG:-})" >> "$FAKE_LOG"
-default_off_charts='kind: Deployment
+readonly default_off_charts='kind: Deployment
 metadata:
   name: grafana
 spec:
@@ -23,7 +23,7 @@ if [[ " $* " == *" --environment off "* && " $* " == *" template "* ]]; then
   printf '%s\n' "${FAKE_OFF_CHARTS:-$default_off_charts}"
   exit 0
 fi
-default_charts='---
+readonly default_charts='---
 # Source: tool-chart/templates/deployment.yaml
 containers:
   - name: tool

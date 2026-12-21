@@ -2,11 +2,6 @@
 
 Every test in this repo follows these conventions. Today that means the script tests (bats) in `scripts/tests/`.
 
-## Layout
-
-- `scripts/` holds the pipeline, `pipeline.sh`, and the test runner, `script-tests.sh`.
-- `scripts/tests/` holds the script tests: one test file per script (such as `pipeline-run.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
-
 ## Conventions
 
 - **Arrange, act, assert:** each test's body has three sections, in this order, each opened by a comment: `Arrange` sets up what the test needs, `Act` does the one thing under test, and `Assert` checks the result. When the shared setup already arranges everything, the `Arrange` comment says so.

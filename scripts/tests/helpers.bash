@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
 
-# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the scripts call them instead of the real kubectl, helm, helmfile and trivy. Each call is written to a log file. The change ends with the test. yq is not mocked: the off check's tests read real filled-in charts with it, so YQ, when set, still names it.
+# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the scripts call them instead of the real kubectl, helm, helmfile, trivy and git-cliff. Each call is written to a log file. The change ends with the test. yq is not mocked: the off check's tests read real filled-in charts with it, so YQ, when set, still names it.
 use_fakes() {
   # Reason: a pipeline that runs these tests passes on its own settings, which name the real tools, so they are cleared here.
   unset CLIFF HELM HELMFILE KUBECTL TRIVY
@@ -138,7 +138,11 @@ decided_entries() {
 # Use it as: decision "<finding>" "<field>"
 decision() {
   local finding=$1 field=$2
-  FINDING="$finding" yq ".images[].findings[] | select(.finding == strenv(FINDING)) | .$field" "$PLATFORM/security/exceptions.yaml"
+  FINDING="$finding" yq "
+    .images[].findings[]
+    | select(.finding == strenv(FINDING))
+    | .$field
+  " "$PLATFORM/security/exceptions.yaml"
 }
 
 # remove_decisions: removes the throwaway repo's decisions file, as before the first review.

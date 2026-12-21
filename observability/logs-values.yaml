@@ -61,7 +61,12 @@ indexGateway:
   replicas: 0
 bloomGateway:
   replicas: 0
-# Reason: left out to save memory and images: the gateway (Grafana talks to Loki directly), the caches, the canary, the chart's test pod and the rules sidecar.
+# Reason: left out to save memory and images:
+# - the gateway (Grafana talks to Loki directly)
+# - the caches
+# - the canary
+# - the chart's test pod
+# - the rules sidecar
 gateway:
   enabled: false
 chunksCache:

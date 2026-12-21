@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 trap 'exit 130' INT
 
-gitleaks="${GITLEAKS:-gitleaks}"
+readonly gitleaks="${GITLEAKS:-gitleaks}"
 
 if ! command -v "$gitleaks" > /dev/null; then
   echo "gitleaks was not found at \"$gitleaks\". Install it, or name it in GITLEAKS (see README.md, Pipeline)." >&2

@@ -1,5 +1,13 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: the shell checks and secret scan it runs, what it installs and how main moves, the Gateway API definitions applied before the charts, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helm, helmfile, trivy and git-cliff, and the real yq. They check a run on a test branch:
+# - the shell checks and secret scan it runs
+# - what it installs and how main moves
+# - the Gateway API definitions applied before the charts
+# - a chart that fails to install
+# - the off settings check
+# - a finding that stops the run
+# - a run on another branch
+# The layout follows TESTS.md.
 
 load helpers
 

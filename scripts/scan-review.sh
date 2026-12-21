@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 #
-# Runs a scan review of every image the charts run: it scans them with no exceptions, and updates the decisions file, security/exceptions.yaml, for a person to decide on each high and critical finding: upgrade, fix, replace, mitigate, mark it not affected, or accept it for now.
+# Runs a scan review of every image the charts run: it scans them with no exceptions, and updates the decisions file, security/exceptions.yaml, for a person to decide on each high and critical finding:
+# - upgrade
+# - fix
+# - replace
+# - mitigate
+# - mark it not affected
+# - accept it for now
 #
-#   Decisions file: security/exceptions.yaml, grouped by image, one entry per finding. A new finding is added as an undecided draft. A decided one keeps its decision, unless its packages or files changed, which makes it undecided again, keeping its reason, and its earlier action in previous_action until it is decided again. A finding that is gone is dropped.
+#   Decisions file: security/exceptions.yaml, grouped by image, one entry per finding:
+#     - a new finding is added as an undecided draft
+#     - a decided one keeps its decision, unless its packages or files changed, which makes it undecided again, keeping its reason, and its earlier action in previous_action until it is decided again
+#     - a finding that is gone is dropped
 #   Summary:        the entries added, reopened and dropped, and how many are kept and still undecided.
 #
 # It needs Helm, Helmfile, yq, Trivy and the internet, but no cluster. It commits nothing.
@@ -58,7 +67,7 @@ source scripts/lib/scan.sh
 check_tool() {
   local name=$1 path=$2 setting=$3
   command -v "$path" > /dev/null && return 0
-  echo "$name was not found at \"$path\". Install it, or name it in $setting (see README.md, Scan review)." >&2
+  echo "$name was not found at \"$path\". Install it, or name it in $setting (see README.md, Pipeline)." >&2
   return 1
 }
 
@@ -94,7 +103,15 @@ findings_step() {
   image_findings "$image" --quiet --format json --output "$work_dir/$number.json"
 }
 
-# finding_rows: prints one JSON line per finding and package in a Trivy report, with its image, finding, title (Trivy's, or the first sentence of the description when Trivy's is missing or cut off with " ..."), description, severity, package (its full ID, without qualifiers such as the distro, or name@version when Trivy gives no full ID), fixed version, and, for a program's own libraries, the file in the image.
+# finding_rows: prints one JSON line per finding and package in a Trivy report, with:
+# - its image
+# - its finding
+# - its title (Trivy's, or the first sentence of the description when Trivy's is missing or cut off with " ...")
+# - its description
+# - its severity
+# - its package (its full ID, without qualifiers such as the distro, or name@version when Trivy gives no full ID)
+# - its fixed version
+# - for a program's own libraries, the file in the image
 # Reason: Trivy's title for a Go library's finding is its description cut off at about 70 characters.
 # Use it as: finding_rows "<Trivy report>"
 finding_rows() {
@@ -121,7 +138,11 @@ finding_rows() {
   ' "$report"
 }
 
-# group_findings: reads finding rows, as finding_rows prints them, and prints them in the decisions file's layout: one group per image, with its charts from the image list, joined by ", " when more than one runs it, one entry per finding, with sorted lists, and no decisions yet.
+# group_findings: reads finding rows, as finding_rows prints them, and prints them in the decisions file's layout:
+# - one group per image, with its charts from the image list, joined by ", " when more than one runs it
+# - one entry per finding
+# - sorted lists
+# - no decisions yet
 # Use it as: group_findings "<file of finding rows>" "<image list, as list_images prints it>"
 group_findings() {
   local rows=$1 images=$2

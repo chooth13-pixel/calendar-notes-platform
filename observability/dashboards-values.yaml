@@ -10,7 +10,7 @@ persistence:
 # Reason: the chart's own test pod only runs with "helm test", which the pipeline never runs, so its image is left out.
 testFramework:
   enabled: false
-# Reason: a memory cap keeps the local machine responsive. Grafana's own minimum is 512 MB: under 256 MiB it started too slowly to pass its liveness check.
+# Reason: a memory cap keeps the local machine responsive. Grafana's own minimum is 512 MB: with a 256 MiB cap it started too slowly to pass its liveness check.
 resources:
   requests:
     memory: 256Mi

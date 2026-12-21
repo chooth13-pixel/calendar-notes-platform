@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
-# Writes the scan exceptions from the decisions file, security/exceptions.yaml, which ./scripts/scan-review.sh updates and a person fills in. Each entry decided not-affected becomes a statement in vex.openvex.json, and each entry decided accept becomes an entry in .trivyignore.yaml, with its end date. Every other entry writes no exception, so the scan still stops on its finding.
+# Writes the scan exceptions from the decisions file, security/exceptions.yaml, which ./scripts/scan-review.sh updates and a person fills in:
+# - each entry decided not-affected becomes a statement in vex.openvex.json
+# - each entry decided accept becomes an entry in .trivyignore.yaml, with its end date
+# Every other entry writes no exception, so the scan still stops on its finding.
 #
 #   --check: writes nothing, and fails, showing the differences, when the exception files don't match the decisions file. The pipeline runs it.
 #
