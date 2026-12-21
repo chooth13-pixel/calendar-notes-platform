@@ -60,7 +60,7 @@ How this repo fits with the others is in [How the repos fit together](https://gi
 |---|---|---|
 | `helmfile.d/10-proxy.yaml`, `proxy/` | The proxy's chart, its pinned version and its settings | [Proxy](#proxy) |
 | `helmfile.d/20-observability.yaml.gotmpl`, `observability/` | The observability stack's charts, their settings, the dashboard views, and the `off` settings | [Observability](#observability) |
-| `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `chart-images.sh`, `script-tests.sh`, `commit-message.sh` and `shell-checks.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
+| `scripts/` | `pipeline.sh`, `scan-review.sh`, `exceptions.sh`, `chart-images.sh`, `script-tests.sh`, `commit-message.sh`, `shell-checks.sh` and `secret-scan.sh`, with the image list and scan steps they share in `scripts/lib/` | Each script's own header, and [SCRIPTS.md](SCRIPTS.md) |
 | `scripts/tests/` | The script tests, their mock tools, and bats as git submodules | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `.githooks/` | The hooks that start the pipeline on a test branch and check commit messages | [Starting on a test branch](#starting-on-a-test-branch) |
 | `vex.openvex.json`, `.trivyignore.yaml`, `security/` | Reviewed scan findings, and the scan review's decisions file | [Third-party image scan](#third-party-image-scan), [Scan review](#scan-review) |
@@ -139,11 +139,11 @@ Run these from the root of this repo.
 PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 ```
 
-The Desired-state check also needs [ShellCheck](https://github.com/koalaman/shellcheck#installing) 0.12 and [shfmt](https://github.com/mvdan/sh#shfmt) 3.15, to lint the shell scripts and check their layout (see [SCRIPTS.md](SCRIPTS.md)).
+The Desired-state check also needs [ShellCheck](https://github.com/koalaman/shellcheck#installing) 0.12 and [shfmt](https://github.com/mvdan/sh#shfmt) 3.15, to lint the shell scripts and check their layout (see [SCRIPTS.md](SCRIPTS.md)), and [gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.30, to scan every commit for keys, tokens and passwords.
 
-> **Note: tools not on the PATH.** The pipeline finds kubectl, helm, helmfile, trivy, yq, shellcheck and shfmt on the PATH. To use copies kept elsewhere, name them in `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK` and `SHFMT`:
+> **Note: tools not on the PATH.** The pipeline finds kubectl, helm, helmfile, trivy, yq, shellcheck, shfmt and gitleaks on the PATH. To use copies kept elsewhere, name them in `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK`, `SHFMT` and `GITLEAKS`:
 > ```sh
-> KUBECTL=<tools-dir>/kubectl HELM=<tools-dir>/helm HELMFILE=<tools-dir>/helmfile TRIVY=<tools-dir>/trivy YQ=<tools-dir>/yq SHELLCHECK=<tools-dir>/shellcheck SHFMT=<tools-dir>/shfmt PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
+> KUBECTL=<tools-dir>/kubectl HELM=<tools-dir>/helm HELMFILE=<tools-dir>/helmfile TRIVY=<tools-dir>/trivy YQ=<tools-dir>/yq SHELLCHECK=<tools-dir>/shellcheck SHFMT=<tools-dir>/shfmt GITLEAKS=<tools-dir>/gitleaks PIPELINE_KUBECONFIG=<admin-kubeconfig> ./scripts/pipeline.sh
 > ```
 
 ```mermaid
@@ -165,7 +165,7 @@ Stages run fastest first, and a failing step stops the run with a `FAILED` line 
 | Stage | What runs | What stops the run |
 |---|---|---|
 | Branch check | Claims the run's lock, finds yq, and checks the branch, that every file is committed, that `main` has not moved since the branch began, and the commit messages (see [Commit messages](#commit-messages)) | Another run going, yq not found, a commit message without a type, any other branch, an uncommitted or untracked file, or `main` having moved. Bring the branch up to date with `main`, which starts a fresh run |
-| Desired-state check | The shell checks, ShellCheck and shfmt (see [SCRIPTS.md](SCRIPTS.md)), the script tests, the scan exceptions against the decisions file (see [Scan review](#scan-review)), then the dashboard views and every chart filled in with its settings, and the observability stack with its off settings (see [Turning the stack off and on](#turning-the-stack-off-and-on)). It needs the internet to fetch the charts, but no cluster | A ShellCheck finding, a badly laid out script, ShellCheck or shfmt not found, a failing script test, exception files that don't match the decisions file, a view or chart that doesn't build, or a part that doesn't come out at zero pods or with the node rule |
+| Desired-state check | The shell checks, ShellCheck and shfmt (see [SCRIPTS.md](SCRIPTS.md)), a gitleaks scan of every commit for secrets, the script tests, the scan exceptions against the decisions file (see [Scan review](#scan-review)), then the dashboard views and every chart filled in with its settings, and the observability stack with its off settings (see [Turning the stack off and on](#turning-the-stack-off-and-on)). It needs the internet to fetch the charts, but no cluster | A ShellCheck finding, a badly laid out script, ShellCheck or shfmt not found, a commit holding a key, token or password, gitleaks not found, a failing script test, exception files that don't match the decisions file, a view or chart that doesn't build, or a part that doesn't come out at zero pods or with the node rule |
 | Third-party image scan | Trivy scans every image the charts run (see [Third-party image scan](#third-party-image-scan)) | A high or critical finding, or an image that can't be fetched or scanned |
 | Install | With the admin login: the dashboard views, then the pinned Gateway API definitions, then `helmfile sync` for every chart | A chart that fails or isn't up within 5 minutes, which is rolled back |
 | Main | Commits the run's changelog section (see [Changelog](#changelog)), fast-forwards `main` to it, switches the folder to `main` and deletes the test branch | `main` can't be fast-forwarded |
@@ -188,7 +188,7 @@ git commit --allow-empty -m "chore: install the stack on a rebuilt cluster"
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline on their own whenever a test branch changes: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A change on any other branch starts nothing. A commit on `main`, including a merge commit, is refused, because `main` only moves when a run passes. Make the test branch from `main`, named `test/<name>`, such as `test/grafana-14.7.0`.
 
-A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK` and `SHFMT` from this copy's own git config when they are not already set. Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
+A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFILE`, `TRIVY`, `YQ`, `SHELLCHECK`, `SHFMT` and `GITLEAKS` from this copy's own git config when they are not already set. Set them once. They stay in `.git/config`, which is never committed. To check that the hooks are on, `git config --get core.hooksPath` should print `.githooks`.
 
 > **Note: tools not on the PATH.** To use copies kept elsewhere, set them once in git config too:
 > ```sh
@@ -199,6 +199,7 @@ A run started by a hook takes `PIPELINE_KUBECONFIG`, `KUBECTL`, `HELM`, `HELMFIL
 > git config pipeline.yq <tools-dir>/yq
 > git config pipeline.shellcheck <tools-dir>/shellcheck
 > git config pipeline.shfmt <tools-dir>/shfmt
+> git config pipeline.gitleaks <tools-dir>/gitleaks
 > ```
 
 ### Script tests

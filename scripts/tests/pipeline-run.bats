@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: what it installs and how main moves, the Gateway API definitions applied before the charts, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway platform repo, with mock tools for kubectl, helmfile and trivy, and the real yq. They check a run on a test branch: the shell checks and secret scan it runs, what it installs and how main moves, the Gateway API definitions applied before the charts, a chart that fails to install, the off settings check, a finding that stops the run, a missing yq, and a run on another branch. The layout follows TESTS.md.
 
 load helpers
 
@@ -8,6 +8,27 @@ setup() {
   set_up_repo
 }
 
+# Feature: Pipeline checks
+
+# GIVEN a test branch with a chart change
+# WHEN the pipeline runs
+# THEN the shell checks run, with ShellCheck and shfmt
+# AND the secret scan runs, with gitleaks
+@test "given a test branch with a chart change, when the pipeline runs, then the shell checks run, with ShellCheck and shfmt, and the secret scan runs, with gitleaks" {
+  # Arrange
+  set_test_branch grafana-14.7.0
+  stub_scan_result 0
+  stub_install_result 0
+
+  # Act
+  run "$PLATFORM/scripts/pipeline.sh"
+
+  # Assert
+  run grep --fixed-strings --line-regexp "shell-checks.sh" "$FAKE_LOG"
+  assert_success
+  run grep --fixed-strings --line-regexp "secret-scan.sh" "$FAKE_LOG"
+  assert_success
+}
 # Feature: Install
 
 # GIVEN a test branch with a chart change
