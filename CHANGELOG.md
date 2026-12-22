@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## 2026-12-22 (a3aac79)
+
+### Changed
+
+- Set each script's globals at the top
+
 ## 2026-12-22 (fa3af03)
 
 ### Changed
