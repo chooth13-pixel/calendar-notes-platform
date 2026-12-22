@@ -1,14 +1,6 @@
-# The Traefik chart's settings. helmfile.d/10-proxy.yaml gives them to Helm, both to install the chart and to list its images for the third-party image scan.
-# Traefik reads routes written with Gateway API, Kubernetes' current routing standard, so each stack in calendar-notes-gitops adds its own route to the one shared Gateway below.
 providers:
   kubernetesGateway:
     enabled: true
-# Each stack has its own https entrance, on a node port that the cluster calendar-notes-infra builds maps to a localhost address:
-# - websecure-live, node port 30080, is localhost:8080, the real app
-# - websecure-test, node port 30081, is localhost:8081, the test stack
-# Only https is opened to the outside: the plain http port stays inside the cluster.
-# Reason: browser data is tied to the real app's address, so it must never change.
-# Reason: the chart's own https entrance, websecure, is turned off, so each entrance is named after its stack.
 service:
   spec:
     type: NodePort
@@ -16,8 +8,10 @@ ports:
   web:
     expose:
       default: false
+  # Reason: the chart's own https entrance, websecure, is turned off, so each entrance is named after its stack.
   websecure:
     enabled: false
+  # Reason: browser data is tied to the real app's address, so it must never change.
   websecure-live:
     port: 8443
     exposedPort: 8443
@@ -32,11 +26,9 @@ ports:
     expose:
       default: true
     nodePort: 30081
-# Reason: chart 43.2.0 ships Traefik v3.8.1, and the newest chart still ships v3.8.2, whose golang.org/x/net has high findings that v3.8.3 fixes.
-# Remove this once a chart ships v3.8.3 or newer.
+# Reason: chart 43.2.0 ships Traefik v3.8.1, and v3.8.3 fixes high findings that the newest chart's v3.8.2 still has, so remove this once a chart ships v3.8.3 or newer.
 image:
   tag: v3.8.3
-# The shared Gateway, traefik-gateway. Its https listeners serve the hand-made certificate in the calendar-notes-tls secret, which never goes into a repo (see README.md, Proxy).
 # Reason: each listener takes routes only from its own stack's namespace, so a route can never land on another stack's address.
 gateway:
   listeners:

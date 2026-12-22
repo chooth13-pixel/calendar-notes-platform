@@ -1,2 +1,1 @@
-# Off: Grafana at zero pods.
 replicas: 0

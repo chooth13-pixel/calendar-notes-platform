@@ -1,4 +1,3 @@
-# Off: the Trivy Operator and its scan server at zero pods. The server's disk stays.
 operator:
   replicas: 0
 trivy:

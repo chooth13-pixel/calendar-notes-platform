@@ -1,7 +1,4 @@
-# The image scanner's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
 operator:
-  # Only images are checked for known security problems.
-  # Reason: the other checks are switched off to save memory, as only image findings are needed.
   vulnerabilityScannerEnabled: true
   sbomGenerationEnabled: false
   configAuditScannerEnabled: false
@@ -9,11 +6,8 @@ operator:
   infraAssessmentScannerEnabled: false
   clusterComplianceEnabled: false
   exposedSecretScannerEnabled: false
-  # Reason: one scan job at a time keeps the local machine responsive.
   scanJobsConcurrentLimit: 1
-  # Reason: each image is scanned again after 24 hours, so findings published later show up.
   scannerReportTTL: "24h"
-  # Reason: one shared Trivy server keeps the list of known problems, so the scan jobs don't each download it.
   builtInTrivyServer: true
 
 trivyOperator:
@@ -28,19 +22,17 @@ trivyOperator:
     runAsUser: 0
 
 trivy:
-  # Reason: the chart pins Trivy 0.76.1, and Trivy 0.77.0 updates the trivy program's libraries and the image's Alpine packages, which clears the high findings in both; one OpenSSL finding remains, covered by a "not affected" statement in vex.openvex.json.
+  # Reason: Trivy 0.77.0 clears the high findings of the chart's pinned 0.76.1, and the one OpenSSL finding left is "not affected" in vex.openvex.json.
   image:
     tag: 0.77.0
-  # Reason: the web image's localhost:5001 address only works for the node, not from inside a pod, so each scan job starts on the node from the image it scans and reads its root folder, and no image is fetched from a registry.
-  # Reason: rootfs mode reads compiled programs and system packages, as the pipeline's image scan does; filesystem mode is for source folders and skips compiled programs.
+  # Reason: the web image's localhost:5001 address only works for the node, so each scan job reads the root folder of the image it starts from instead of fetching it.
+  # Reason: filesystem mode is for source folders and skips compiled programs, so this stays rootfs.
   command: rootfs
-  # Reason: memory caps keep the local machine responsive.
   resources:
     requests:
       memory: 100M
     limits:
       memory: 500M
-  # Reason: the shared server keeps the list of known problems on a small disk, so a restart doesn't download it again.
   storageSize: 2Gi
   server:
     resources:
@@ -49,12 +41,10 @@ trivy:
       limits:
         memory: 1Gi
 
-# These tell the metrics collector to read the scanner's numbers on port 8080, through the chart's default kubernetes-pods scrape job.
 podAnnotations:
   prometheus.io/scrape: "true"
   prometheus.io/port: "8080"
 
-# Reason: a memory cap keeps the local machine responsive.
 resources:
   requests:
     memory: 128Mi

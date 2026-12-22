@@ -1,12 +1,8 @@
-# The observability stack: the five charts the pipeline installs into the real stack with Helm, each pinned to one exact chart version, which also pins its images. Each chart's settings are in observability/<name>-values.yaml.
-# To update a chart, change its version here and put the change on a test branch, like any other change. Check that its off settings in observability/off/ still apply: the pipeline fails the run when a part stays on.
-# Without an environment the stack is on. "--environment off" adds each release's off settings from observability/off/, which stop every pod but keep the disks, so the stored logs and numbers stay.
 environments:
   default: {}
   off: {}
 ---
 repositories:
-  # The official Prometheus charts, kept as OCI packages.
   - name: prometheus-community
     url: ghcr.io/prometheus-community/charts
     oci: true
@@ -20,7 +16,6 @@ repositories:
 helmDefaults:
   # Reason: named here, so a sync by hand can't reach another cluster on the same machine.
   kubeContext: kind-calendar-notes
-  # Reason: a chart counts as installed only once its pods are up, and one that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the stack stays as it was before the change.
   wait: true
   timeout: 300
   atomic: true
@@ -28,7 +23,6 @@ helmDefaults:
   createNamespace: false
 
 releases:
-  # The metrics collector: the Prometheus server and kube-state-metrics.
   - name: prometheus
     namespace: calendar-notes
     chart: prometheus-community/prometheus
@@ -38,7 +32,6 @@ releases:
 {{- if eq .Environment.Name "off" }}
       - ../observability/off/metrics-values.yaml
 {{- end }}
-  # The image scanner: Trivy Operator. Helm creates its own item types, such as VulnerabilityReport, on the first install only; see README.md, Image scanner, for a chart upgrade.
   - name: trivy-operator
     namespace: calendar-notes
     chart: aquasecurity/trivy-operator
@@ -48,7 +41,6 @@ releases:
 {{- if eq .Environment.Name "off" }}
       - ../observability/off/scanner-values.yaml
 {{- end }}
-  # The dashboards: Grafana, at localhost:8082 on the local machine only.
   - name: grafana
     namespace: calendar-notes
     chart: grafana-community/grafana
@@ -58,7 +50,6 @@ releases:
 {{- if eq .Environment.Name "off" }}
       - ../observability/off/dashboards-values.yaml
 {{- end }}
-  # The log store: Loki, as one process.
   - name: loki
     namespace: calendar-notes
     chart: grafana-community/loki
@@ -71,7 +62,6 @@ releases:
     wait: false
     atomic: false
 {{- end }}
-  # The log collector: Fluent Bit, one per node. Its image tag is set in observability/log-collector-values.yaml.
   - name: fluent-bit
     namespace: calendar-notes
     chart: fluent/fluent-bit

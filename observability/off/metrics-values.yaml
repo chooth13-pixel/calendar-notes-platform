@@ -1,4 +1,3 @@
-# Off: the Prometheus server and kube-state-metrics at zero pods. The server's disk stays.
 server:
   replicaCount: 0
 kube-state-metrics:

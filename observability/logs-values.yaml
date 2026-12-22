@@ -1,8 +1,5 @@
-# The Loki chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
-# One process does everything (monolithic mode), and keeps its data on a disk in the cluster, so it needs no object storage. Rebuilding the cluster loses the entries.
 deploymentMode: Monolithic
 loki:
-  # Reason: one user, so no tenants.
   auth_enabled: false
   commonConfig:
     replication_factor: 1
@@ -17,8 +14,7 @@ loki:
         index:
           prefix: loki_index_
           period: 24h
-  # Log rotation: entries older than 3 days are removed, the same window as the collector's numbers.
-  # Reason: Loki has no size limit of its own, so the 2 GiB disk below is the cap; at this setup's log volume, 3 days stay well under it.
+  # Reason: Loki has no size limit of its own, so the 2 GiB disk below is the cap, which 3 days of logs stay well under.
   limits_config:
     retention_period: 72h
   compactor:
@@ -29,7 +25,7 @@ singleBinary:
   persistence:
     enabled: true
     size: 2Gi
-  # Reason: a memory cap keeps the local machine responsive. GOMEMLIMIT keeps Go's memory use a little under the cap, so it slows its cleanup down before the cap is hit.
+  # Reason: GOMEMLIMIT sits a little under the memory cap, so Go slows its cleanup down before the cap is hit.
   resources:
     requests:
       memory: 512Mi
@@ -38,7 +34,6 @@ singleBinary:
   extraEnv:
     - name: GOMEMLIMIT
       value: 900MiB
-# The other deployment modes' parts are not used.
 backend:
   replicas: 0
 read:
@@ -61,12 +56,6 @@ indexGateway:
   replicas: 0
 bloomGateway:
   replicas: 0
-# Reason: left out to save memory and images:
-# - the gateway (Grafana talks to Loki directly)
-# - the caches
-# - the canary
-# - the chart's test pod
-# - the rules sidecar
 gateway:
   enabled: false
 chunksCache:

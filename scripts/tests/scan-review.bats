@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# Behavioral tests for scan-review.sh: each test runs the whole script in a throwaway platform repo, with mock tools for helm, helmfile and trivy, and the real yq. The mock helmfile's charts run one image, quay.io/example/tool:1.0, from the chart tool-chart at version 2.0. They check the happy path: the files a review writes, the decisions file's entries on a first and a later review, and the summary. The layout follows TESTS.md.
 
 load helpers
 
@@ -72,7 +71,7 @@ setup() {
   run "$PLATFORM/scripts/scan-review.sh"
 
   # Assert
-  run decision CVE-2026-1 title
+  run decision_field CVE-2026-1 title
   assert_output "A crafted header could cause excessive allocations."
 }
 
@@ -122,7 +121,7 @@ setup() {
   run "$PLATFORM/scripts/scan-review.sh"
 
   # Assert
-  run decision CVE-2026-2 action
+  run decision_field CVE-2026-2 action
   assert_output "undecided"
 }
 
@@ -138,7 +137,7 @@ setup() {
   run "$PLATFORM/scripts/scan-review.sh"
 
   # Assert
-  run decision CVE-2026-1 finding
+  run decision_field CVE-2026-1 finding
   assert_output ""
 }
 
@@ -226,7 +225,7 @@ setup() {
   run "$PLATFORM/scripts/scan-review.sh"
 
   # Assert
-  run decision CVE-2026-1 previous_action
+  run decision_field CVE-2026-1 previous_action
   assert_output "accept"
 }
 
@@ -243,7 +242,7 @@ setup() {
   run "$PLATFORM/scripts/scan-review.sh"
 
   # Assert
-  run decision CVE-2026-1 previous_action
+  run decision_field CVE-2026-1 previous_action
   assert_output ""
 }
 

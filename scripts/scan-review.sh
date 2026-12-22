@@ -1,29 +1,10 @@
 #!/usr/bin/env bash
-#
-# Runs a scan review of every image the charts run: it scans them with no exceptions, and updates the decisions file, security/exceptions.yaml, for a person to decide on each high and critical finding:
-# - upgrade
-# - fix
-# - replace
-# - mitigate
-# - mark it not affected
-# - accept it for now
-#
-#   Decisions file: security/exceptions.yaml, grouped by image, one entry per finding:
-#     - a new finding is added as an undecided draft
-#     - a decided one keeps its decision, unless its packages or files changed, which makes it undecided again, keeping its reason, and its earlier action in previous_action until it is decided again
-#     - a finding that is gone is dropped
-#   Summary:        the entries added, reopened and dropped, and how many are kept and still undecided.
-#
-# It needs Helm, Helmfile, yq, Trivy and the internet, but no cluster. It commits nothing.
-#
 # Use it as: ./scripts/scan-review.sh
-# Its script conventions are in SCRIPTS.md.
 
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-# The helm, helmfile, trivy and yq to use. HELM, HELMFILE, TRIVY and YQ can name other ones, such as copies that are not on the PATH.
 readonly helm="${HELM:-helm}"
 readonly helmfile="${HELMFILE:-helmfile}"
 readonly trivy="${TRIVY:-trivy}"
@@ -62,8 +43,6 @@ readonly decisions_guide
 source scripts/lib/images.sh
 source scripts/lib/scan.sh
 
-# check_tool: fails, with a message, when a tool the review needs can't be found.
-# Use it as: check_tool "<name>" "<path>" "<setting>"
 check_tool() {
   local name=$1 path=$2 setting=$3
   command -v "$path" > /dev/null && return 0
@@ -71,23 +50,19 @@ check_tool() {
   return 1
 }
 
-# check_tools: fails at the first tool the review needs that can't be found.
 check_tools() {
   check_tool helm "$helm" HELM && check_tool helmfile "$helmfile" HELMFILE && check_tool trivy "$trivy" TRIVY && check_tool yq "$yq" YQ
 }
 
-# list_images: prints every image the charts run, once per chart that runs it, with the chart and its version, as "<image> <chart> <version>". It fails when the charts do not fill in, or when no image is found, because the stack always runs some.
-list_images() {
+list_image_charts() {
   local images
-  images=$(image_charts) || return 1
+  images=$(images_with_charts) || return 1
   [ -n "$images" ] || {
     echo "No images found in the charts." >&2; return 1
   }
   printf '%s\n' "$images"
 }
 
-# for_each_image: runs a step for each image in the work folder's image list, once each, numbered in order.
-# Use it as: for_each_image <step>, which is called as: <step> "<image>" "<number>"
 for_each_image() {
   local step=$1 image count=0
   while read -r image; do
@@ -96,24 +71,12 @@ for_each_image() {
   done < <(cut -d " " -f 1 "$work_dir/images" | sort -u)
 }
 
-# findings_step: writes one image's findings, with no allow list or VEX file, to the work folder as a Trivy report.
-# Use it as: findings_step "<image>" "<number>"
-findings_step() {
+write_image_report() {
   local image=$1 number=$2
   image_findings "$image" --quiet --format json --output "$work_dir/$number.json"
 }
 
-# finding_rows: prints one JSON line per finding and package in a Trivy report, with:
-# - its image
-# - its finding
-# - its title (Trivy's, or the first sentence of the description when Trivy's is missing or cut off with " ...")
-# - its description
-# - its severity
-# - its package (its full ID, without qualifiers such as the distro, or name@version when Trivy gives no full ID)
-# - its fixed version
-# - for a program's own libraries, the file in the image
 # Reason: Trivy's title for a Go library's finding is its description cut off at about 70 characters.
-# Use it as: finding_rows "<Trivy report>"
 finding_rows() {
   local report=$1
   "$yq" -p json -o json -I0 '
@@ -138,12 +101,6 @@ finding_rows() {
   ' "$report"
 }
 
-# group_findings: reads finding rows, as finding_rows prints them, and prints them in the decisions file's layout:
-# - one group per image, with its charts from the image list, joined by ", " when more than one runs it
-# - one entry per finding
-# - sorted lists
-# - no decisions yet
-# Use it as: group_findings "<file of finding rows>" "<image list, as list_images prints it>"
 group_findings() {
   local rows=$1 images=$2
   IMAGES="$(cat "$images")" "$yq" -p json -o yaml eval-all '
@@ -185,16 +142,13 @@ group_findings() {
   ' "$rows"
 }
 
-# current_findings: scans every image, and writes today's findings, in the decisions file's layout, to the work folder.
-current_findings() {
+scan_current_findings() {
   local report
-  for_each_image findings_step || return 1
+  for_each_image write_image_report || return 1
   for report in "$work_dir"/*.json; do finding_rows "$report" || return 1; done > "$work_dir/rows.jsonl"
   group_findings "$work_dir/rows.jsonl" "$work_dir/images" > "$work_dir/now.yaml"
 }
 
-# merge_decisions: prints today's findings, each with its decision from the previous decisions file, and a review_status: added (a new undecided entry), kept, or reopened (undecided again, as its packages or files changed, keeping its reason, with its earlier action in previous_action).
-# Use it as: merge_decisions "<today's findings>" "<previous decisions file>"
 merge_decisions() {
   local now=$1 previous=$2
   PREVIOUS="$previous" "$yq" '
@@ -229,8 +183,6 @@ merge_decisions() {
   ' "$now"
 }
 
-# dropped_entries: prints each entry of the previous decisions file whose finding is gone today, as "dropped <image> <finding>".
-# Use it as: dropped_entries "<today's findings>" "<previous decisions file>"
 dropped_entries() {
   local now=$1 previous=$2
   PREVIOUS="$previous" "$yq" '
@@ -242,8 +194,6 @@ dropped_entries() {
   ' "$now"
 }
 
-# changed_entries: prints each merged entry that was added or reopened, as "<review_status> <image> <finding>".
-# Use it as: changed_entries "<merged decisions>"
 changed_entries() {
   local merged=$1
   "$yq" '
@@ -255,8 +205,6 @@ changed_entries() {
   ' "$merged"
 }
 
-# entry_counts: prints how many merged entries are kept, and how many are still undecided, as "<n> kept, <m> undecided".
-# Use it as: entry_counts "<merged decisions>"
 entry_counts() {
   local merged=$1
   "$yq" '
@@ -266,20 +214,16 @@ entry_counts() {
   ' "$merged"
 }
 
-# write_decisions: writes the merged decisions as the decisions file, without their review_status, and with the guide as its head comment.
-# Use it as: write_decisions "<merged decisions>"
 write_decisions() {
   local merged=$1
   GUIDE="$decisions_guide" "$yq" 'del(.images[].findings[].review_status) | . head_comment = strenv(GUIDE)' "$merged" > "$decisions"
 }
 
-# previous_decisions: prints the decisions file, or an empty one before the first review.
 previous_decisions() {
   [ -f "$decisions" ] && cat "$decisions" && return 0
   printf 'images: []\n'
 }
 
-# update_decisions: gives today's findings their decisions, prints the summary, and writes the decisions file.
 update_decisions() {
   previous_decisions > "$work_dir/old.yaml" || return 1
   merge_decisions "$work_dir/now.yaml" "$work_dir/old.yaml" > "$work_dir/merged.yaml" || return 1
@@ -287,15 +231,14 @@ update_decisions() {
   write_decisions "$work_dir/merged.yaml"
 }
 
-# review: scans every image and updates the decisions file.
-review() {
-  list_images > "$work_dir/images" && current_findings && update_decisions
+scan_and_update_decisions() {
+  list_image_charts > "$work_dir/images" && scan_current_findings && update_decisions
 }
 
 main() {
   check_tools || exit 1
   mkdir -p security
-  review || exit 1
+  scan_and_update_decisions || exit 1
   echo "Updated $decisions."
 }
 

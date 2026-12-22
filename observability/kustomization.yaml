@@ -1,5 +1,4 @@
-# The dashboard views, one JSON file each, as the grafana-dashboards ConfigMap that Grafana loads at start-up (see dashboardsConfigMaps in dashboards-values.yaml). The pipeline applies it before the charts, so Grafana finds it on its first start.
-# Reason: the name has no hash, because the settings file names it; a changed view updates this ConfigMap in place, and Grafana picks it up within a minute.
+# Reason: the name has no hash, because the settings file names it.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: calendar-notes

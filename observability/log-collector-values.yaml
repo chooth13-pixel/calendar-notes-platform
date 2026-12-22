@@ -1,18 +1,15 @@
-# The Fluent Bit chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
-# Reason: it is the same Fluent Bit image as the web server's log reader (prod/log-reader-patch.yaml in calendar-notes-gitops), so both share one version and one set of reviewed scan findings. The chart's own default is older.
+# Reason: it matches the web server's log reader image (prod/log-reader-patch.yaml in calendar-notes-gitops), so both share one version and one set of reviewed scan findings.
 image:
   repository: fluent/fluent-bit
   tag: 5.2.2
 testFramework:
   enabled: false
-# Reason: a memory cap keeps the local machine responsive.
 resources:
   requests:
     memory: 64Mi
   limits:
     memory: 128Mi
 config:
-  # Every container's output, read from the node's log files.
   inputs: |
     [INPUT]
         Name tail
@@ -21,7 +18,6 @@ config:
         Tag kube.*
         Mem_Buf_Limit 5MB
         Skip_Long_Lines On
-  # Adds where each line came from. The line itself keeps the format its program wrote.
   filters: |
     [FILTER]
         Name kubernetes
@@ -30,8 +26,7 @@ config:
         Keep_Log On
         Labels Off
         Annotations Off
-  # Each line goes to the log store, labelled with its namespace, pod and container.
-  # Reason: Drop_Single_Key raw sends the line exactly as written, while "On" would wrap it in quotes as a JSON string, so Loki could not read the fields of JSON lines.
+  # Reason: "On" would wrap the line in quotes as a JSON string, so Loki could not read the fields of JSON lines.
   outputs: |
     [OUTPUT]
         Name loki

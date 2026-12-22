@@ -1,4 +1,3 @@
-# Off: a node rule that no node matches, so its pod goes away.
 # Reason: Fluent Bit runs one pod per node, so it has no pod count to set to zero.
 nodeSelector:
   calendar-notes/stack: "off"

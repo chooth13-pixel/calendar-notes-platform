@@ -1,7 +1,3 @@
-# The proxy: Traefik, which handles https for every stack through one shared Gateway, pinned to one exact chart version, which also pins its images. Its settings are in proxy/traefik-values.yaml.
-# It needs the Gateway API definitions, which the pipeline applies before it installs the charts (see scripts/pipeline.sh). Switching the observability stack off and on uses only 20-observability.yaml.gotmpl, so the proxy keeps running.
-# To update the chart, change its version here and put the change on a test branch, like any other change.
-
 repositories:
   - name: traefik
     url: https://traefik.github.io/charts
@@ -9,13 +5,12 @@ repositories:
 helmDefaults:
   # Reason: named here, so a sync by hand can't reach another cluster on the same machine.
   kubeContext: kind-calendar-notes
-  # Reason: a chart counts as installed only once its pods are up, and one that fails, or isn't up within 5 minutes, is rolled back to its last working release, so the proxy stays as it was before the change.
   wait: true
   timeout: 300
   atomic: true
 
 releases:
-  # Reason: its own namespace also holds the hand-made certificate secret (see README.md, Proxy), so the Gateway reads it with no cross-namespace grant. Helm makes the namespace only if it is missing.
+  # Reason: its own namespace also holds the hand-made certificate secret (see README.md, Proxy), so the Gateway reads it with no cross-namespace grant.
   - name: traefik
     namespace: traefik
     createNamespace: true

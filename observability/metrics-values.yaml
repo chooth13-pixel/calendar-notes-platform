@@ -1,22 +1,17 @@
-# The Prometheus chart's settings. helmfile.d/20-observability.yaml.gotmpl gives them to Helm, both to install the chart and to list its images for the third-party image scan.
-# Only the Prometheus server and kube-state-metrics run. Alerts come in a later phase.
 alertmanager:
   enabled: false
 prometheus-pushgateway:
   enabled: false
 prometheus-node-exporter:
   enabled: false
-# kube-state-metrics turns each pod's state into numbers, such as its restart count and why it last stopped. It reports on all namespaces, and on the sync agent's items, and the server reads it with the chart's default scrape jobs.
-# Reason: memory use needs no helper, because the default scrape jobs already read it from the cluster.
 kube-state-metrics:
   enabled: true
-  # Reason: a fresh pod already uses about 59 MB, so a 64Mi cap left it too little room: its health checks timed out and it restarted again and again.
+  # Reason: a fresh pod already uses about 59 MB, so with a 64Mi cap its health checks timed out and it restarted again and again.
   resources:
     requests:
       memory: 64Mi
     limits:
       memory: 128Mi
-  # Reason: kube-state-metrics needs read access to the sync agent's items to report on them.
   rbac:
     extraRules:
       - apiGroups:
@@ -26,7 +21,6 @@ kube-state-metrics:
         verbs:
           - list
           - watch
-  # Each sync agent item becomes one gotk_resource_info number, labelled with its name, its ready state (True, False or Unknown) and the revision it last applied. This follows the sync agent's own monitoring guide, for the one item type the sync agent applies the web app with, the Kustomization.
   customResourceState:
     enabled: true
     config:
@@ -52,12 +46,10 @@ kube-state-metrics:
                   revision: [status, lastAppliedRevision]
                   source_name: [spec, sourceRef, name]
 server:
-  # Numbers are kept for 3 days, and never past 1.5 GB, on a small disk that survives a restart but not a cluster rebuild.
   retention: 3d
   retentionSize: 1500MB
   persistentVolume:
     size: 2Gi
-  # Reason: a memory cap keeps the local machine responsive.
   resources:
     requests:
       memory: 256Mi

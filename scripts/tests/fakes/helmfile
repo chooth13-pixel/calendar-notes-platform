@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# A mock of helmfile in the script tests. It records the call, with the login it was given in KUBECONFIG, and passes.
-# Asked to fill in the charts, it prints FAKE_CHARTS, or by default one container with a third-party image from the chart tool-chart, so the image scan has an image to scan. Asked to list the releases, it prints one release of example/tool-chart at version 2.0.
-# Asked to fill in the charts with the off settings, it ends with FAKE_OFF_RESULT, which tests set to 1 for an off file that doesn't fill in, and prints FAKE_OFF_CHARTS, or by default one part at zero pods and one parked part.
-# Asked to install the charts, it ends with FAKE_INSTALL_RESULT, which tests set to 1 for a chart that fails to install and is rolled back.
 echo "helmfile $* (KUBECONFIG=${KUBECONFIG:-})" >> "$FAKE_LOG"
 readonly default_off_charts='kind: Deployment
 metadata:
